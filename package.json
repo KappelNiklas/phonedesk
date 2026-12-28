@@ -1,0 +1,63 @@
+{
+  "name": "phoneemulator",
+  "productName": "PhoneEmulator",
+  "version": "1.1.0",
+  "description": "Android-Gerät als Windows-App",
+  "author": "Niki1909",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "icon": "electron scripts/make-icon.js",
+    "dist": "electron-builder --win"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "de.niki1909.phoneemulator",
+    "productName": "PhoneEmulator",
+    "files": [
+      "src/**",
+      "proto/**",
+      "build/icon.ico",
+      "assets/icon.svg",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "PhoneEmulator-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "PhoneEmulator-Portable-${version}.${ext}"
+    }
+  }
+}

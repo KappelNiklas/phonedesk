@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<title>PhoneEmulator</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="device.css">
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<main id="phone" class="dev flat" data-color="graphit">
+  <button class="side" id="side-up" title="Lauter" aria-label="Lauter" tabindex="-1"></button>
+  <button class="side" id="side-down" title="Leiser" aria-label="Leiser" tabindex="-1"></button>
+  <button class="side" id="side-power" title="Ein/Aus" aria-label="Ein/Aus" tabindex="-1"></button>
+  <div class="front"></div>
+  <div class="screen" id="stage">
+    <canvas id="screen" tabindex="0" aria-label="Gerätebildschirm"></canvas>
+    <div id="overlay" class="wall">
+      <div class="face busy" id="face"><i></i><i></i></div>
+      <div id="message">
+        <p id="status" role="status">Android startet</p>
+        <small id="detail"></small>
+        <button class="btn" id="overlay-close" hidden>Fenster schließen</button>
+      </div>
+    </div>
+    <div id="drop" hidden><span data-icon="install"></span><p>Loslassen und aufs Gerät laden</p></div>
+    <div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-action" hidden></button></div>
+    <i class="finger" hidden></i><i class="finger" hidden></i>
+  </div>
+  <div id="corner" aria-hidden="true"></div>
+  <div id="grip" title="Ziehen, um die Größe zu ändern"></div>
+</main>
+
+<nav id="tools" aria-label="Gerätetasten">
+  <div class="window">
+    <button id="minimize" data-icon="minus" data-tip="Minimieren"></button>
+    <button id="close" data-icon="x" data-tip="Speichern und ausschalten"></button>
+  </div>
+  <button id="power" data-icon="power" data-tip="Ein/Aus, halten fürs Menü"></button>
+  <button id="volume-up" data-icon="up" data-tip="Lauter"></button>
+  <button id="volume-down" data-icon="down" data-tip="Leiser"></button>
+  <hr>
+  <button id="back" data-icon="back" data-tip="Zurück" data-key="Esc"></button>
+  <button id="home" data-icon="home" data-tip="Startbildschirm"></button>
+  <button id="recents" data-icon="recents" data-tip="Letzte Apps"></button>
+  <hr>
+  <button id="rotate" data-icon="rotate" data-tip="Drehen"></button>
+  <button id="screenshot" data-icon="camera" data-tip="Screenshot"></button>
+  <button id="install" data-icon="install" data-tip="App oder Datei laden"></button>
+  <hr>
+  <button id="more" data-icon="sliders" data-tip="Akku, Standort, Anrufe" aria-expanded="false" aria-controls="panel"></button>
+  <button id="library" data-icon="grid" data-tip="Alle Geräte"></button>
+</nav>
+
+<aside id="panel" hidden>
+  <section>
+    <h2>Akku</h2>
+    <div class="charge"><input type="range" id="battery" min="1" max="100" value="100" aria-label="Akkustand"><output id="battery-value">100 %</output></div>
+    <label class="switch"><input type="checkbox" id="charging">Am Ladekabel</label>
+  </section>
+  <form id="location">
+    <h2>Standort</h2>
+    <select id="place" aria-label="Ort">
+      <option value="48.2082,16.3738">Wien</option><option value="47.0707,15.4395">Graz</option><option value="47.8095,13.0550">Salzburg</option><option value="52.5163,13.3777">Berlin</option><option value="48.1374,11.5755">München</option><option value="53.5503,9.9920">Hamburg</option><option value="47.3769,8.5417">Zürich</option><option value="51.5007,-0.1246">London</option><option value="40.7580,-73.9855">New York</option><option value="35.6595,139.7005">Tokio</option><option value="">Eigene Koordinaten</option>
+    </select>
+    <input type="text" id="coordinates" aria-label="Breitengrad, Längengrad" placeholder="48.2082, 16.3738" hidden>
+    <button class="btn" data-icon="pin">Dorthin versetzen</button>
+  </form>
+  <form id="phone-form">
+    <h2>Anruf und SMS</h2>
+    <input type="tel" id="number" aria-label="Telefonnummer des Anrufers" value="+43 660 1234567">
+    <div class="buttons"><button type="button" class="btn ring" id="ring" data-icon="phone">Anrufen</button><button type="button" class="btn hangup" id="hangup" data-icon="hangup">Auflegen</button></div>
+    <textarea id="message-text" rows="2" aria-label="SMS-Text">Hallo vom PC</textarea>
+    <button class="btn" data-icon="send">SMS schicken</button>
+  </form>
+  <section>
+    <h2>Mikrofon</h2>
+    <label class="switch"><input type="checkbox" id="microphone">Mikrofon des PCs benutzen</label>
+  </section>
+</aside>
+<script src="icons.js"></script>
+<script src="phone.js"></script>
+</body>
+</html>

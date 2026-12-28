@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<title>PhoneEmulator</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="device.css">
+<link rel="stylesheet" href="library.css">
+</head>
+<body data-view="home">
+<div id="ambient" aria-hidden="true"></div>
+<header><img src="../../assets/icon.svg" width="26" height="26" alt=""><span>PhoneEmulator</span></header>
+<div id="hero"><div id="tilt"></div><div id="floor"></div></div>
+
+<main>
+  <p id="notice" role="alert" hidden></p>
+
+  <section id="home" hidden>
+    <h1 id="name"></h1>
+    <p id="facts"></p>
+    <p id="state" role="status"></p>
+    <div class="actions">
+      <button class="btn primary big" id="start" data-icon="play"><span></span></button>
+      <button class="btn big" id="stop" data-icon="power"><span>Ausschalten</span></button>
+      <button class="btn big square" id="more" data-icon="more" aria-label="Weitere Aktionen" aria-haspopup="menu"></button>
+    </div>
+  </section>
+
+  <form id="create" hidden>
+    <input type="text" id="new-name" aria-label="Name des Geräts" maxlength="40" value="Mein Handy" spellcheck="false" required>
+    <fieldset class="row">
+      <legend>Größe</legend>
+      <div class="sizes">
+        <label><input type="radio" name="profile" value="phone" checked><i style="width:17px;height:36px"></i>Handy</label>
+        <label><input type="radio" name="profile" value="compact"><i style="width:15px;height:29px"></i>Kompakt</label>
+        <label><input type="radio" name="profile" value="tablet"><i style="width:27px;height:40px"></i>Tablet</label>
+      </div>
+    </fieldset>
+    <fieldset class="row">
+      <legend>Farbe</legend>
+      <div class="swatches" id="colors"></div>
+    </fieldset>
+    <div class="row">
+      <label for="version">Android</label>
+      <div class="pair"><select id="version" disabled><option>Wird geladen</option></select>
+      <label class="switch" title="Apps wie gewohnt aus dem Play Store laden"><input type="checkbox" id="play" checked>Play Store</label></div>
+    </div>
+    <div class="row">
+      <label for="ram">Speicher</label>
+      <div class="pair"><select id="ram" aria-label="Arbeitsspeicher"><option value="2048">2 GB RAM</option><option value="4096" selected>4 GB RAM</option><option value="6144">6 GB RAM</option><option value="8192">8 GB RAM</option></select>
+      <select id="storage" aria-label="Platz für Apps und Dateien"><option value="8">8 GB Platz</option><option value="16" selected>16 GB Platz</option><option value="32">32 GB Platz</option><option value="64">64 GB Platz</option></select></div>
+    </div>
+    <p class="error" id="form-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="submit" class="btn primary big" id="submit" disabled><span></span></button>
+      <button type="button" class="btn big" id="create-close">Abbrechen</button>
+    </div>
+  </form>
+
+  <section id="license" hidden>
+    <h1>Kurz zustimmen</h1>
+    <p>Android kommt direkt von Google. Dafür gelten Googles Bedingungen.</p>
+    <pre id="license-text" tabindex="0"></pre>
+    <div class="actions">
+      <button type="button" class="btn primary big" id="license-accept">Akzeptieren und laden</button>
+      <button type="button" class="btn big" id="license-back">Zurück</button>
+    </div>
+  </section>
+
+  <section id="working" hidden>
+    <h1 id="working-title"></h1>
+    <p id="working-text" role="status"></p>
+    <progress id="bar" max="100" value="0" aria-labelledby="working-title"></progress>
+    <div class="actions"><button type="button" class="btn big" id="cancel">Abbrechen</button></div>
+  </section>
+</main>
+
+<nav id="dock" aria-label="Geräte"></nav>
+
+<div id="menu" role="menu" popover>
+  <button role="menuitem" data-action="cold" data-icon="refresh">Neu hochfahren</button>
+  <button role="menuitem" data-action="wipe" data-icon="eraser">Auf Werkszustand zurücksetzen</button>
+  <button role="menuitem" data-action="delete" data-icon="trash" class="error">Gerät löschen</button>
+</div>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="actions"><button class="btn danger" id="confirm-yes"></button><button class="btn" id="confirm-no">Abbrechen</button></div>
+</dialog>
+<script src="icons.js"></script>
+<script src="device.js"></script>
+<script src="library.js"></script>
+</body>
+</html>
