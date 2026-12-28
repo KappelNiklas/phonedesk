@@ -5,13 +5,30 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256];
-const source = (size) => (size <= 32 ? 'icon-small.svg' : 'icon.svg');
+// Every size Windows asks for at 100 to 300 percent scaling, so that it never has to resize one itself.
+const SIZES = [16, 20, 24, 28, 30, 32, 36, 40, 42, 48, 60, 64, 72, 80, 96, 128, 256];
+
+/** Small sizes show the phone upright with every edge on a whole pixel. Tilted lines turn blurry there. */
+function small(n) {
+  const r = Math.round;
+  const side = r(n * .17);
+  const width = n - 2 * side;
+  const eye = Math.max(2, r(n * .14));
+  const height = Math.max(4, r(n * .28));
+  let gap = r(n * .12);
+  if ((width - 2 * eye - gap) % 2) gap++;
+  const x = side + (width - 2 * eye - gap) / 2;
+  const y = side + r(n * .19);
+  const pill = (left) => `<rect x="${left}" y="${y}" width="${eye}" height="${height}" rx="${eye / 2}" fill="#fff"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}"><clipPath id="tile"><rect width="${n}" height="${n}" rx="${r(n * .21)}"/></clipPath>
+    <g clip-path="url(#tile)"><rect width="${n}" height="${n}" fill="#ff6429"/><rect x="${side}" y="${side}" width="${width}" height="${n}" rx="${r(n * .19)}" fill="#160b08"/>${pill(x)}${pill(x + eye + gap)}</g></svg>`;
+}
+const drawing = (size) => (size <= 48 ? small(size) : fs.readFileSync(path.join(root, 'assets', 'icon.svg'), 'utf8'));
 
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false });
   await win.loadURL('about:blank');
-  const jobs = SIZES.map((size) => ({ size, svg: fs.readFileSync(path.join(root, 'assets', source(size)), 'base64') }));
+  const jobs = SIZES.map((size) => ({ size, svg: Buffer.from(drawing(size)).toString('base64') }));
   const pngs = await win.webContents.executeJavaScript(`Promise.all(${JSON.stringify(jobs)}.map(async ({ size, svg }) => {
     const image = new Image(); image.src = 'data:image/svg+xml;base64,' + svg; await image.decode();
     const c = document.createElement('canvas'); c.width = c.height = size;

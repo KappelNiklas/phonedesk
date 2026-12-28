@@ -10,22 +10,31 @@ body.landscape { grid-template: auto var(--bar) / auto; }
 body.landscape.panel { grid-template-columns: auto var(--panel); }
 
 /* ---------- the phone ---------- */
-#phone { --b: 12px; -webkit-app-region: drag; }
+#phone { --b: 12px; }
 #phone .front { box-shadow: 0 8px 22px -4px rgb(0 0 0 / .6); }
-#stage { -webkit-app-region: no-drag; background: #000; }
+#stage { background: #000; }
 #screen { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
 
-.side { position: absolute; right: -4px; width: 7px; padding: 0; border: 0; border-radius: 0 4px 4px 0; background: linear-gradient(var(--m1), var(--m2) 20%, var(--m3)); transition: translate .08s; -webkit-app-region: no-drag; }
-.side::before { content: ""; position: absolute; inset: -2px -9px -2px 0; }
+/* Only these strips on the case move the window. The screen must never be inside a drag area, or Windows takes the touches. */
+.handle { position: absolute; -webkit-app-region: drag; }
+.handle.left { left: 0; top: 0; bottom: 0; width: var(--b); }
+.handle.bottom { left: 0; right: 30px; bottom: 0; height: var(--b); }
+.handle.far { left: 0; right: 0; top: 0; height: var(--b); }
+.landscape .handle.far { left: auto; bottom: 30px; width: var(--b); height: auto; }
+
+.side { position: absolute; z-index: 1; right: -5px; width: 5px; padding: 0; border: 0; border-radius: 0 4px 4px 0; background: linear-gradient(var(--m1), var(--m2) 20%, var(--m3)); transform-origin: 0 50%; transition: scale .08s; }
+/* The clickable area reaches equally far to both sides of the visible key. */
+.side::before { content: ""; position: absolute; inset: -2px -7px; }
 .side:hover { filter: brightness(1.25); }
-.side:active, .side.pressed { translate: -2px; }
+.side:active, .side.pressed { scale: .5 1; }
 #side-up { top: 20%; height: 6.5%; border-radius: 0 4px 0 0; }
 #side-down { top: 26.6%; height: 6.5%; border-radius: 0 0 4px 0; }
 #side-power { top: 38%; height: 8%; }
 /* Turned to the left, the keys end up on top. */
-.landscape .side { right: auto; top: -4px; height: 7px; border-radius: 4px 4px 0 0; background: linear-gradient(90deg, var(--m1), var(--m2) 20%, var(--m3)); }
-.landscape .side::before { inset: -9px -2px 0; }
-.landscape .side:active, .landscape .side.pressed { translate: 0 2px; }
+.landscape .side { right: auto; border-radius: 4px 4px 0 0; background: linear-gradient(90deg, var(--m1), var(--m2) 20%, var(--m3)); transform-origin: 50% 100%; }
+.landscape .side::before { inset: -7px -2px; }
+.landscape .side:active, .landscape .side.pressed { scale: 1 .5; }
+.landscape #side-up, .landscape #side-down, .landscape #side-power { top: -5px; height: 5px; }
 .landscape #side-up { left: 20%; width: 6.5%; border-radius: 4px 0 0; }
 .landscape #side-down { left: 26.6%; width: 6.5%; border-radius: 0 4px 0 0; }
 .landscape #side-power { left: 38%; width: 8%; }
@@ -33,19 +42,21 @@ body.landscape.panel { grid-template-columns: auto var(--panel); }
 #corner { position: absolute; inset: -10px; border: 4px solid #fff; border-radius: calc(var(--r) + var(--b) + 10px); clip-path: inset(calc(100% - 46px) 0 0 calc(100% - 46px)); opacity: 0; pointer-events: none; transition: opacity .2s; filter: drop-shadow(0 0 3px rgb(0 0 0 / .8)); }
 #phone:hover #corner, #corner:has(+ #grip:hover) { opacity: .55; }
 #corner:has(+ #grip:hover), .resizing #corner { opacity: 1 !important; }
-#grip { position: absolute; right: -14px; bottom: -14px; width: 38px; height: 38px; cursor: nwse-resize; -webkit-app-region: no-drag; touch-action: none; }
+#grip { position: absolute; right: -14px; bottom: -14px; width: 38px; height: 38px; cursor: nwse-resize; touch-action: none; }
 
 /* ---------- on the screen ---------- */
-#overlay { grid-template-rows: auto 1fr; padding: 40% 24px 34px; text-align: center; transition: none; }
+/* Darker than on the start page, because there is text on it. */
+#overlay { background: color-mix(in srgb, var(--t) 74%, #000); grid-template-rows: auto 1fr; padding: 40% 24px 34px; text-align: center; transition: none; }
 #overlay .face { --eyes: 42%; }
 #overlay.dark { background: #060608; }
+/* Otherwise a hairline of the last picture shines through at the round corners. */
+.screen:has(> #overlay.dark:not([hidden])) > #screen { opacity: 0; }
 #message { align-self: end; display: grid; justify-items: center; gap: 7px; }
 #status { font: 700 27px/1.12 var(--display); letter-spacing: -.02em; user-select: text; }
-#detail { max-width: 32ch; font-size: 14px; color: rgb(255 255 255 / .86); user-select: text; }
+#detail { max-width: 32ch; font-size: 14px; color: #fff; user-select: text; }
 #overlay .btn { margin-top: 12px; background: #fff; color: #14151b; }
 .landscape #overlay { padding: 9% 24px 22px; }
 .landscape #overlay .face { --eyes: 17%; }
-[data-color=porzellan] #overlay:not(.dark), [data-color=minze] #overlay:not(.dark) { background: linear-gradient(160deg, var(--t1), var(--t2) 60%); }
 
 #drop { display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: color-mix(in srgb, var(--accent) 92%, transparent); color: var(--accent-ink); font: 700 22px/1.2 var(--display); pointer-events: none; }
 #drop .icon { width: 62px; height: 62px; }
@@ -56,25 +67,30 @@ body.landscape.panel { grid-template-columns: auto var(--panel); }
 .screen > .finger { inset: auto; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: rgb(255 255 255 / .35); border: 2px solid #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / .3); pointer-events: none; }
 
 /* ---------- key bar ---------- */
-#tools { align-self: start; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px; border-radius: 27px; background: var(--glass); box-shadow: var(--lift); -webkit-app-region: drag; }
-#tools button { position: relative; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 20px; background: none; display: grid; place-items: center; font-size: 16px; color: var(--soft); -webkit-app-region: no-drag; transition: background .12s, color .12s, scale .12s; }
+/* On a small device the keys shrink so that the whole bar fits next to it. */
+#tools { --key: clamp(24px, (100vh - 172px) / 14, 40px); align-self: start; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px; border-radius: 27px; background: var(--glass); box-shadow: var(--lift); -webkit-app-region: drag; }
+#tools button { position: relative; flex: none; width: 40px; height: var(--key); padding: 0; border: 0; border-radius: 20px; background: none; display: grid; place-items: center; font-size: 16px; color: var(--soft); -webkit-app-region: no-drag; transition: background .12s, color .12s, scale .12s; }
 #tools button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
 #tools button:active:not(:disabled) { scale: .9; background: rgb(255 255 255 / .2); }
 #tools button:disabled { opacity: .32; }
-#tools button[aria-expanded=true] { background: var(--accent); color: var(--accent-ink); }
+#tools button[aria-expanded=true], #tools button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
 #tools button:focus-visible { outline-offset: -2px; }
 #tools hr { flex: none; width: 20px; height: 1px; margin: 4px 0; border: 0; background: var(--line); }
 .window { display: grid; gap: 3px; margin-bottom: 7px; }
-.window button { height: 32px !important; font-size: 15px !important; background: var(--hover) !important; }
+.window button { height: min(32px, var(--key)) !important; font-size: 15px !important; }
+#move { display: grid; place-items: center; width: 40px; height: 18px; color: var(--soft); font-size: 17px; }
 #close:hover { background: #e5383b !important; color: #fff !important; }
 #tools button::after { content: attr(data-tip); position: absolute; z-index: 5; right: calc(100% + 13px); top: 50%; translate: 6px -50%; padding: 7px 12px; border-radius: 11px; background: var(--ink); color: var(--ground); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s, translate .12s; }
 #tools button[data-key]::after { content: attr(data-tip) "  " attr(data-key); }
 #tools button:hover::after, #tools button:focus-visible::after { opacity: 1; translate: 0 -50%; transition-delay: .35s; }
 
-.landscape #tools { grid-area: 2 / 1; justify-self: center; flex-direction: row; }
+.landscape #tools { --key: clamp(24px, (100vw - 172px) / 14, 40px); grid-area: 2 / 1; justify-self: center; flex-direction: row; }
 .landscape #tools hr { width: 1px; height: 20px; margin: 0 4px; }
+.landscape #tools button { width: var(--key); height: 40px; }
+.landscape #move { width: 18px; height: 40px; }
+.landscape #move .icon { rotate: 90deg; }
 .landscape .window { order: 1; display: flex; margin: 0 0 0 7px; }
-.landscape .window button { width: 32px; height: 40px !important; }
+.landscape .window button { width: min(32px, var(--key)) !important; height: 40px !important; }
 .landscape #tools button::after { right: auto; top: auto; left: 50%; bottom: calc(100% + 13px); translate: -50% 6px; }
 .landscape #tools button:hover::after, .landscape #tools button:focus-visible::after { translate: -50% 0; }
 

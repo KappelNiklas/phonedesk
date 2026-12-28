@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ff6429">
+<title>PhoneEmulator</title>
+<style>
+/* This page is opened on the phone, by the code that the PC shows. */
+:root { color-scheme: light dark; --ground: #e9ebf1; --raised: #fff; --ink: #14151b; --soft: #545867; }
+@media (prefers-color-scheme: dark) { :root { --ground: #101117; --raised: #1c1e26; --ink: #f4f5f8; --soft: #b0b4c1; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--ground); color: var(--ink); font: 450 17px/1.45 system-ui, sans-serif; }
+header { display: grid; place-items: end center; height: 132px; background: #ff6429; overflow: hidden; }
+header svg { width: 128px; height: 128px; }
+main { max-width: 460px; margin: 0 auto; padding: 22px 20px 28px; }
+h1 { margin: 0 0 16px; font-size: 27px; line-height: 1.1; letter-spacing: -.02em; }
+ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+ol > li { padding: 16px 18px 18px; border-radius: 24px; background: var(--raised); }
+h2 { margin: 0 0 4px; font-size: 19px; }
+p { margin: 0; color: var(--soft); font-size: 15.5px; }
+ul { margin: 8px 0 0; padding-left: 20px; color: var(--soft); font-size: 15.5px; }
+a { display: grid; place-items: center; min-height: 54px; margin-top: 12px; border-radius: 18px; background: #ff6429; color: #1d0a02; font-weight: 650; text-decoration: none; }
+a:active { filter: brightness(.92); }
+#hint { margin-bottom: 14px; padding: 14px 18px; border-radius: 18px; background: #ffd9c7; color: #1d0a02; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<header><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-9 50 90)"><rect x="24" y="14" width="52" height="120" rx="15" fill="#160b08"/><rect x="38" y="32" width="9" height="20" rx="4.5" fill="#fff"/><rect x="55" y="32" width="9" height="20" rx="4.5" fill="#fff"/></g></svg></header>
+<main>
+  <h1>Dieses Handy mit dem PC verbinden</h1>
+  <p id="hint" role="status" hidden></p>
+  <ol>
+    <li>
+      <h2>App laden</h2>
+      <p>Die App kommt direkt von deinem PC, nicht aus dem Play Store. Deshalb fragen Browser und Android mehrmals nach:</p>
+      <ul>
+        <li>Browser: Datei behalten und öffnen</li>
+        <li>Android: dieser Quelle vertrauen</li>
+        <li>Play Protect: App prüfen lassen oder unter „Weitere Details“ ohne Scan installieren</li>
+      </ul>
+      <a href="/PhoneEmulator.apk" download>App laden</a>
+    </li>
+    <li>
+      <h2>Verbinden</h2>
+      <p>Wenn die App installiert ist, komm hierher zurück.</p>
+      <a id="connect" href="#">Verbinden</a>
+    </li>
+  </ol>
+</main>
+<script>
+  // The part behind the # holds the key for the connection. It never leaves the phone.
+  const link = location.hash.slice(1);
+  const hint = (text) => { const p = document.getElementById('hint'); p.textContent = text; p.hidden = false; scrollTo(0, 0); };
+  const back = encodeURIComponent(location.origin + '/?fehlt#' + link);
+  document.getElementById('connect').href = 'intent://pair?' + link + '#Intent;scheme=phoneemulator;package=de.niki1909.phoneemulator.handy;S.browser_fallback_url=' + back + ';end';
+  if (!/Android/.test(navigator.userAgent)) hint('Das geht nur mit einem Android-Handy.');
+  else if (!link) hint('Der Code ist unvollständig. Scanne ihn am PC noch einmal.');
+  else if (location.search === '?fehlt') {
+    hint('Die App ist noch nicht installiert. Lade sie zuerst.');
+    // Whoever comes back here has probably installed it in the meantime.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) document.getElementById('hint').hidden = true; });
+  }
+</script>
+</body>
+</html>

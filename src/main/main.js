@@ -2,16 +2,19 @@
 const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const qrcode = require('qrcode-generator');
 const { AVD_HOME, DATA } = require('./paths');
 const avd = require('./avd');
 const setup = require('./setup');
 const { Session } = require('./emulator');
+const { Companion } = require('./companion');
 
 if (process.env.PHONEEMULATOR_HOME) app.setPath('userData', path.join(DATA, 'ui'));
 app.setAppUserModelId('de.niki1909.phoneemulator');
 
 const UI = path.join(__dirname, '..', 'ui');
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.ico');
+const APP = path.join(__dirname, '..', '..', 'assets', 'PhoneEmulator.apk');
 const SETTINGS = path.join(DATA, 'settings.json');
 
 // Everything around the picture. Must match the variables in phone.css and FRAME in phone.js.
@@ -19,6 +22,8 @@ const FRAME = { margin: 24, bezel: 12, gap: 14, bar: 54, panel: 310 };
 const DEFAULT_SIDE = 860;
 
 const phones = new Map(); // device id -> { session, window, ... }
+const pictures = new Map(); // device id -> last picture of a real phone, never written to disk
+let companion = null;
 let library = null;
 let installing = null;
 let quitting = false;
@@ -38,7 +43,7 @@ const webPreferences = { preload: path.join(__dirname, 'preload.js'), contextIso
 
 /* ---------- library ---------- */
 
-const titleBar = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#f4f5f8' : '#14151b', height: 44 });
+const titleBar = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#f4f5f8' : '#14151b', height: 43 });
 nativeTheme.on('updated', () => library?.setTitleBarOverlay(titleBar()));
 
 function openLibrary() {
@@ -50,7 +55,7 @@ function openLibrary() {
   lockDown(library);
   library.loadFile(path.join(UI, 'library.html'));
   library.once('ready-to-show', () => library.show());
-  library.on('closed', () => { library = null; });
+  library.on('closed', () => { library = null; companion?.closePairing(); });
 }
 
 function thumbnail(id) {
@@ -58,7 +63,11 @@ function thumbnail(id) {
 }
 
 function devices() {
-  return avd.listDevices().map((d) => ({ ...d, state: phones.get(d.id)?.session.state || 'stopped', thumbnail: thumbnail(d.id) }));
+  const state = (d) => phones.get(d.id)?.session.state || 'stopped';
+  return [
+    ...avd.listDevices().map((d) => ({ ...d, state: state(d), thumbnail: thumbnail(d.id) })),
+    ...(companion?.devices() ?? []).map((d) => ({ ...d, state: state(d), thumbnail: pictures.get(d.id) ?? null })),
+  ];
 }
 
 function refresh() {
@@ -109,17 +118,10 @@ function follow(phone, rotation) {
   resizePhone(phone);
 }
 
-async function startDevice(id, options = {}) {
-  const running = phones.get(id);
-  if (running) {
-    if (running.window && !running.window.isDestroyed()) { running.window.show(); running.window.focus(); }
-    return;
-  }
-  const device = avd.listDevices().find((d) => d.id === id);
-  if (!device) throw new Error('Dieses Gerät gibt es nicht mehr.');
-  if (!setup.engineReady()) throw new Error('Die Android-Engine fehlt. Richte das Gerät neu ein.');
-
-  const session = new Session(device);
+/** Opens the window for an emulated or a real device. */
+function openPhone(session) {
+  const { device } = session;
+  const { id } = device;
   const phone = { session, rotation: 0, panel: false, side: settings.phoneSide || DEFAULT_SIDE, frame: null, pending: null, waiting: false, input: Promise.resolve(), typing: null };
   phones.set(id, phone);
 
@@ -131,7 +133,7 @@ async function startDevice(id, options = {}) {
     x: Math.min(Math.round(area.x + (area.width - size.width) / 2) + offset, area.x + area.width - size.width),
     y: Math.round(area.y + (area.height - size.height) / 2),
     frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, maximizable: false, fullscreenable: false,
-    show: false, icon: ICON, title: device.name,
+    show: false, icon: ICON, title: device.name, alwaysOnTop: Boolean(settings.phoneOnTop),
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required' },
   });
   phone.window = win;
@@ -144,7 +146,8 @@ async function startDevice(id, options = {}) {
     win.hide();
     stopDevice(phone);
   });
-  win.on('closed', () => { if (session.state === 'stopped') phones.delete(id); refresh(); });
+  const forget = () => { if (phones.get(id) === phone) phones.delete(id); };
+  win.on('closed', () => { if (session.state === 'stopped') forget(); refresh(); });
 
   const send = (channel, value) => { if (!win.isDestroyed()) win.webContents.send(channel, value); };
   phone.send = send;
@@ -153,7 +156,7 @@ async function startDevice(id, options = {}) {
     send('state', { state, error });
     if (state === 'stopped') {
       saveThumbnail(phone);
-      if (win.isDestroyed() || !win.isVisible() || !error) { phones.delete(id); if (!win.isDestroyed()) win.destroy(); }
+      if (win.isDestroyed() || !win.isVisible() || !error) { forget(); if (!win.isDestroyed()) win.destroy(); }
     }
     refresh();
     if (state === 'stopped') quitWhenIdle();
@@ -171,8 +174,33 @@ async function startDevice(id, options = {}) {
   session.on('clipboard', (text) => {
     if (win.isFocused()) clipboard.writeText(text).catch(() => {});
   });
-  if (options.wipe) avd.clearTraces(id);
   refresh();
+  return phone;
+}
+
+/** Closes a window that only still shows why its device stopped. */
+function clearStopped(id) {
+  const phone = phones.get(id);
+  if (phone?.session.state !== 'stopped') return;
+  phones.delete(id);
+  if (!phone.window.isDestroyed()) phone.window.destroy();
+}
+
+async function startDevice(id, options = {}) {
+  clearStopped(id);
+  const running = phones.get(id);
+  if (running) {
+    if (running.window && !running.window.isDestroyed()) { running.window.show(); running.window.focus(); }
+    return;
+  }
+  const device = devices().find((d) => d.id === id);
+  if (!device) throw new Error('Dieses Gerät gibt es nicht mehr.');
+  if (device.real) throw new Error('Öffne auf dem Handy die App PhoneEmulator und tippe auf Verbinden.');
+  if (!setup.engineReady()) throw new Error('Die Android-Engine fehlt. Richte das Gerät neu ein.');
+
+  const session = new Session(device);
+  const phone = openPhone(session);
+  if (options.wipe) { avd.clearTraces(id); refresh(); }
   const marker = path.join(avd.avdDir(id), 'prepared');
   // A fresh device follows the language of Windows.
   const language = app.getSystemLocale();
@@ -182,6 +210,21 @@ async function startDevice(id, options = {}) {
   };
   phone.fresh = Boolean(prepare);
   session.start({ ...options, prepare }).catch((e) => session.finish(e.message));
+}
+
+/** A phone has connected by itself, so its window opens without anyone asking for it on the PC. */
+function openReal(session) {
+  const { id } = session.device;
+  phones.get(id)?.session.finish(null); // lost connections can take a while to be noticed
+  clearStopped(id);
+  const phone = openPhone(session);
+  session.on('size', () => {
+    phone.rotation = session.landscape ? 90 : 0;
+    resizePhone(phone);
+  });
+  session.on('video', (picture) => phone.send('video', picture));
+  session.on('control', (on) => phone.send('control', on));
+  session.on('state', (state) => { if (state === 'stopped') { pictures.delete(id); refresh(); } });
 }
 
 async function stopDevice(phone) {
@@ -208,9 +251,31 @@ function saveThumbnail(phone) {
 setInterval(() => {
   if (!library?.isVisible() || library.isMinimized()) return;
   let changed = false;
-  for (const phone of phones.values()) if (phone.session.state === 'running') changed = saveThumbnail(phone) || changed;
+  for (const phone of phones.values()) {
+    if (phone.session.state !== 'running') continue;
+    // Pictures of real phones are decoded in their window, so that has to deliver one.
+    if (phone.session.real) phone.send('snapshot'); else changed = saveThumbnail(phone) || changed;
+  }
   if (changed) refresh();
 }, 5000).unref();
+
+/* ---------- eyes ---------- */
+
+/** Tells the faces where the mouse is. Windows get no mouse events over their title bar or while the mouse is elsewhere. */
+function watchCursor() {
+  let last = {};
+  setInterval(() => {
+    const point = screen.getCursorScreenPoint();
+    if (point.x === last.x && point.y === last.y) return;
+    last = point;
+    const starting = [...phones.values()].filter((p) => p.session.state !== 'running').map((p) => p.window);
+    for (const win of [library, ...starting]) {
+      if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) continue;
+      const { x, y } = win.getContentBounds();
+      win.webContents.send('cursor', { x: point.x - x, y: point.y - y });
+    }
+  }, 33).unref();
+}
 
 /* ---------- requests from the windows ---------- */
 
@@ -255,11 +320,23 @@ handle('cancel', () => installing?.abort());
 handle('start', (_e, id, mode) => startDevice(avd.assertId(id), { coldBoot: mode === 'cold', wipe: mode === 'wipe' }));
 handle('stop', (_e, id) => { const phone = phones.get(id); if (phone) { phone.window.hide(); return stopDevice(phone); } });
 handle('delete', (_e, id) => {
+  clearStopped(id);
   if (phones.has(id)) throw new Error('Schalte das Gerät zuerst aus.');
+  if (companion.devices().some((d) => d.id === id)) { companion.forget(id); return; }
   avd.deleteDevice(id);
   refresh();
 });
 handle('acceleration', () => setup.accelerationProblem());
+handle('pair', async () => {
+  const code = qrcode(0, 'L');
+  code.addData(await companion.openPairing());
+  code.make();
+  const size = code.getModuleCount();
+  let path = '';
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (code.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
+  return { size, path };
+});
+handle('pair-end', () => companion.closePairing());
 
 const phoneOf = (event) => [...phones.values()].find((p) => p.window && !p.window.isDestroyed() && p.window.webContents === event.sender);
 function handlePhone(channel, fn) {
@@ -273,22 +350,27 @@ function onPhone(channel, fn) {
   ipcMain.on(channel, (event, ...args) => { const phone = phoneOf(event); if (phone) fn(phone, ...args); });
 }
 
-handlePhone('phone:info', (phone) => ({ device: { ...phone.session.device, fresh: phone.fresh }, state: phone.session.state, error: phone.session.error }));
+handlePhone('phone:info', (phone) => {
+  const { device, state, error, control } = phone.session;
+  phone.session.refresh?.();
+  return { device: { ...device, fresh: phone.fresh }, onTop: phone.window.isAlwaysOnTop(), state, error, control };
+});
+onPhone('phone:picture', (phone, picture) => {
+  if (!phone.session.real || phone.session.state !== 'running' || !/^data:image\/jpeg;base64,/.test(picture)) return;
+  pictures.set(phone.session.device.id, picture);
+  refresh();
+});
 onPhone('phone:ack', (phone) => {
   if (phone.pending) { const f = phone.pending; phone.pending = null; phone.send('frame', f); } else phone.waiting = false;
 });
 onPhone('phone:view', (phone, longSide) => {
+  if (phone.session.real) return;
   const side = Math.max(200, Math.min(4096, Math.round(Number(longSide)) || 1000));
   // A square request makes the engine fit the long side in either orientation.
   if (phone.session.size?.width !== side || !phone.session.screen) phone.session.watchScreen(side, side);
 });
 onPhone('phone:touch', (phone, touches) => {
-  const { width, height } = phone.session.device;
-  phone.session.touch(touches.slice(0, 10).map((t) => ({
-    id: t.id, down: Boolean(t.down),
-    x: Math.round(Math.max(0, Math.min(1, t.x)) * (width - 1)),
-    y: Math.round(Math.max(0, Math.min(1, t.y)) * (height - 1)),
-  })));
+  phone.session.touch(touches.slice(0, 10).map((t) => ({ id: t.id, down: Boolean(t.down), x: Math.max(0, Math.min(1, t.x)), y: Math.max(0, Math.min(1, t.y)) })));
 });
 
 // Pasting is asynchronous, so all typing is queued to keep the characters in order.
@@ -315,6 +397,12 @@ onPhone('phone:shortcut', (phone, letter) => type(phone, async () => {
 }));
 
 handlePhone('phone:rotate', (phone) => phone.session.rotate(landscape(phone) ? 0 : 90));
+handlePhone('phone:on-top', (phone, on) => {
+  phone.window.setAlwaysOnTop(Boolean(on));
+  settings.phoneOnTop = Boolean(on);
+  saveSettings();
+  return phone.window.isAlwaysOnTop();
+});
 handlePhone('phone:panel', (phone, open) => {
   if (phone.panel === Boolean(open)) return;
   phone.panel = Boolean(open);
@@ -328,8 +416,8 @@ onPhone('phone:resize', (phone, side) => {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveSettings, 500);
 });
-handlePhone('phone:screenshot', async (phone) => {
-  const png = await phone.session.screenshot();
+handlePhone('phone:screenshot', async (phone, picture) => {
+  const png = phone.session.real ? Buffer.from(picture) : await phone.session.screenshot();
   const dir = path.join(app.getPath('pictures'), 'PhoneEmulator');
   fs.mkdirSync(dir, { recursive: true });
   const stamp = new Date().toLocaleString('sv-SE').replace(/[: ]/g, '-');
@@ -342,15 +430,17 @@ handlePhone('phone:screenshot', async (phone) => {
 handlePhone('phone:show-screenshot', (phone) => { if (phone.lastScreenshot) shell.showItemInFolder(phone.lastScreenshot); });
 handlePhone('phone:pick', async (phone) => {
   const { filePaths } = await dialog.showOpenDialog(phone.window, {
-    title: 'App oder Datei auf das Gerät laden',
+    title: phone.session.real ? 'Datei auf das Handy laden' : 'App oder Datei auf das Gerät laden',
     properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Android-Apps', extensions: ['apk'] }, { name: 'Alle Dateien', extensions: ['*'] }],
+    filters: phone.session.real ? [] : [{ name: 'Android-Apps', extensions: ['apk'] }, { name: 'Alle Dateien', extensions: ['*'] }],
   });
   return filePaths;
 });
 handlePhone('phone:send-file', async (phone, file) => {
   if (phone.session.state !== 'running') throw new Error('Das Gerät ist noch nicht bereit.');
   if (!fs.statSync(file).isFile()) throw new Error('Ordner können nicht übertragen werden.');
+  // Apps can only be sent to a real phone, installing them is up to its owner.
+  if (phone.session.real) { await phone.session.push(file); return 'copied'; }
   if (/\.(xapk|apks|apkm)$/i.test(file)) throw new Error('Mehrteilige App-Pakete werden nicht unterstützt. Nimm eine einzelne APK-Datei.');
   if (/\.apk$/i.test(file)) { await phone.session.install(file); return 'installed'; }
   await phone.session.push(file);
@@ -392,8 +482,12 @@ else {
   app.on('second-instance', openLibrary);
   app.whenReady().then(() => {
     fs.mkdirSync(AVD_HOME, { recursive: true });
+    companion = new Companion({ file: path.join(DATA, 'phones.json'), page: path.join(UI, 'pair.html'), apk: APP });
+    companion.on('session', openReal);
+    companion.on('change', refresh);
     Menu.setApplicationMenu(null);
     openLibrary();
+    watchCursor();
   });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', (e) => {

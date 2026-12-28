@@ -301,9 +301,10 @@ class Session extends EventEmitter {
     this.openInput().write(event);
   }
 
-  /** x and y are pixels of the unrotated panel. */
+  /** x and y go from 0 to 1 on the unrotated panel. */
   touch(touches) {
-    this.sendInput({ touch_event: { touches: touches.map((t) => ({ x: t.x, y: t.y, identifier: t.id, pressure: t.down ? 512 : 0, touch_major: t.down ? 40 : 0, touch_minor: t.down ? 40 : 0, expiration: 'NEVER_EXPIRE' })) } });
+    const { width, height } = this.device;
+    this.sendInput({ touch_event: { touches: touches.map((t) => ({ x: Math.round(t.x * (width - 1)), y: Math.round(t.y * (height - 1)), identifier: t.id, pressure: t.down ? 512 : 0, touch_major: t.down ? 40 : 0, touch_minor: t.down ? 40 : 0, expiration: 'NEVER_EXPIRE' })) } });
   }
 
   /** Named keys only. Letters and symbols would depend on the keyboard layout that Android picked. */
@@ -394,7 +395,11 @@ class Session extends EventEmitter {
     this.closeStreams();
     // Nothing worth saving yet, and the engine does not listen at this point.
     if (early) this.kill();
-    else await adb(['-s', this.serial, 'emu', 'kill'], { timeout: 45_000 }).catch(() => {});
+    else {
+      // While an app like Chrome uses Vulkan the engine cannot save the state and just pulls the plug.
+      await adb(['-s', this.serial, 'shell', 'sync'], { timeout: 8000 }).catch(() => {});
+      await adb(['-s', this.serial, 'emu', 'kill'], { timeout: 45_000 }).catch(() => {});
+    }
     const deadline = Date.now() + 60_000;
     while (this.state !== 'stopped') {
       if (this.pid ? !alive(this.pid) : !this.child) this.finish(null);

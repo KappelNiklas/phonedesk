@@ -1,26 +1,27 @@
 body { background: var(--ground); --edge: clamp(28px, 5vw, 64px); }
 
-/* Light from the selected screen fills the room. */
-#ambient, #ambient > div { position: fixed; inset: 0; overflow: hidden; }
-#ambient > div { opacity: 0; transition: opacity .9s; }
-#ambient > div.on { opacity: 1; }
-#ambient .light { position: absolute; inset: -12%; background: radial-gradient(60% 75% at 74% 42%, var(--t1), var(--t2) 45%, transparent 100%); opacity: .62; }
-#ambient .light img { width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(2) brightness(1.25); mix-blend-mode: screen; opacity: .75; }
-/* The first layer is fine grain, it hides the steps in the long gradients. */
-#ambient::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 0 0 0 0 .02'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"), linear-gradient(90deg, var(--ground) 12%, color-mix(in srgb, var(--ground) 72%, transparent) 46%, color-mix(in srgb, var(--ground) 18%, transparent) 78%, color-mix(in srgb, var(--ground) 40%, transparent)), linear-gradient(transparent 60%, var(--ground)); }
-
-header { position: fixed; inset: 0 0 auto; z-index: 3; height: 48px; display: flex; align-items: center; gap: 10px; padding-left: 16px; font: 650 14px/1 var(--display); -webkit-app-region: drag; }
+header { position: fixed; inset: 0 0 auto; z-index: 3; height: 44px; display: flex; align-items: center; gap: 10px; padding-left: 16px; background: var(--raised); box-shadow: inset 0 -1px var(--line); font: 650 14px/1 var(--display); -webkit-app-region: drag; }
+#logo { width: 28px; height: 28px; border-radius: 6px; }
+#logo g { translate: calc(var(--look-x, 0) * 2px) calc(var(--look-y, 0) * 2.5px); transition: translate .14s ease-out; }
 
 /* ---------- the big device ---------- */
-#hero { position: fixed; inset: 48px 0 0 46%; display: grid; place-items: center; perspective: 1500px; }
+#hero { position: fixed; inset: 44px 0 0 46%; display: grid; place-items: center; perspective: 1500px; }
 #tilt { transform-style: preserve-3d; transform: rotateX(calc(7deg + var(--ry, 0) * 1deg)) rotateY(calc(-27deg + var(--rx, 0) * 1deg)) rotateZ(2.5deg); }
 #floor { position: absolute; left: 12%; right: 12%; bottom: 3%; height: 60px; border-radius: 50%; background: rgb(0 0 0 / .5); filter: blur(28px); z-index: -1; }
 [data-view=home] #tilt { cursor: pointer; }
+/* A code can only be scanned while it faces the reader. */
+#tilt { transition: transform .5s cubic-bezier(.2, .9, .3, 1); transition-duration: 0s; }
+[data-view=pair] #tilt { transform: none; transition-duration: .5s; }
+[data-view=pair] #tilt .wall { padding-top: 11%; }
+[data-view=pair] #tilt .face { --eyes: 26%; }
+#code { inset: auto 6.5% 6.5%; aspect-ratio: 1; border-radius: 22px; background: #fff; overflow: hidden; animation: appear .35s ease-out; }
+#code svg { display: block; width: 100%; height: 100%; fill: #14151b; }
+@keyframes appear { from { opacity: 0; scale: .92; } }
 
 /* ---------- text side ---------- */
-main { position: fixed; z-index: 2; left: var(--edge); top: 48px; bottom: 150px; width: min(430px, 42vw); display: flex; flex-direction: column; justify-content: center; pointer-events: none; }
+main { position: fixed; z-index: 2; left: var(--edge); top: 44px; bottom: 150px; width: min(430px, 42vw); display: flex; flex-direction: column; justify-content: center; pointer-events: none; }
 main > * { pointer-events: auto; }
-[data-view=create] main, [data-view=license] main, [data-view=working] main { bottom: 20px; }
+[data-view=create] main, [data-view=pair] main, [data-view=license] main, [data-view=working] main { bottom: 20px; }
 h1, #new-name { font: 750 clamp(38px, 5.2vw, 66px)/1 var(--display); letter-spacing: -.035em; overflow-wrap: anywhere; }
 h1.long { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.06; }
 #license h1, #working h1 { font-size: clamp(32px, 4vw, 48px); }
@@ -35,6 +36,18 @@ h1.long { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.06; }
 .btn.square { width: 54px; padding: 0; }
 #notice { margin-bottom: 22px; padding: 12px 15px; border-radius: 13px; background: color-mix(in srgb, var(--bad) 16%, var(--ground)); color: var(--ink); user-select: text; }
 .error { color: var(--bad); }
+
+/* ---------- emulator or real phone ---------- */
+#kind { align-self: start; display: flex; gap: 4px; margin-bottom: 24px; padding: 4px; border-radius: 16px; background: var(--hover); }
+#kind button { min-height: 38px; padding: 0 17px; border: 0; border-radius: 12px; background: none; font-weight: 600; color: var(--soft); transition: background .15s, color .15s; }
+#kind button:hover { color: var(--ink); }
+#kind button[aria-pressed=true] { background: var(--ink); color: var(--ground); }
+#pair ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 22px; }
+#pair li { position: relative; padding-left: 56px; font-size: 16px; color: var(--soft); counter-increment: step; }
+#pair li b { display: block; font: 700 23px/1.25 var(--display); letter-spacing: -.02em; color: var(--ink); }
+#pair li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 13px; background: var(--accent); color: var(--accent-ink); font: 750 20px/1 var(--display); }
+#pair-hint { margin-top: 24px; color: var(--soft); }
+#pair-error { margin-top: 10px; user-select: text; }
 
 /* ---------- new device ---------- */
 #create { display: grid; gap: 17px; }
@@ -97,8 +110,13 @@ dialog h2 { font: 700 25px/1.15 var(--display); letter-spacing: -.02em; overflow
 dialog p { margin-top: 10px; color: var(--soft); }
 dialog .actions { margin-top: 24px; }
 
+/* As high as the form for an emulator, so that the switch above stays in place. */
+@media (min-height: 641px) { #pair { min-height: 417px; } }
 @media (max-height: 640px) {
   main { bottom: 130px; }
+  #kind { margin-bottom: 14px; }
+  #pair ol { gap: 14px; }
+  #pair-hint { margin-top: 16px; }
   #create { gap: 11px; }
   .sizes label { height: 64px; }
   .sizes i { scale: .8; transform-origin: bottom; margin-bottom: -4px; }

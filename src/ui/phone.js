@@ -7,6 +7,7 @@ let device = null;
 let state = 'starting';
 let frame = { width: 0, height: 0, rotation: 'PORTRAIT' };
 let screenOff = false;
+let control = true; // real phones only accept touches after their owner allowed it
 
 /* ---------- picture ---------- */
 
@@ -32,6 +33,7 @@ setupGl();
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 canvas.addEventListener('webglcontextrestored', setupGl);
 
+/** data are RGB pixels from the emulator or a decoded picture from a real phone. */
 function draw({ width, height, rotation, data }) {
   if (width !== frame.width || height !== frame.height || rotation !== frame.rotation) {
     frame = { width, height, rotation };
@@ -40,7 +42,8 @@ function draw({ width, height, rotation, data }) {
     gl.viewport(0, 0, width, height);
     layout();
   }
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, width, height, 0, gl.RGB, gl.UNSIGNED_BYTE, data);
+  if (data instanceof VideoFrame) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, width, height, 0, gl.RGB, gl.UNSIGNED_BYTE, data);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
@@ -49,6 +52,62 @@ api.on('frame', (f) => {
   // Hidden windows get no animation frames; the last picture is delivered once they are visible again.
 });
 api.on('power', (on) => { if (screenOff === on) { screenOff = !on; showState(); } });
+
+/* ---------- picture of a real phone, arrives as H.264 ---------- */
+
+let decoder = null;
+let settings = ''; // of the running decoder
+let newest = null;
+
+/** The settings (SPS) at the start of a key frame as hexadecimal text. */
+function readSettings(data) {
+  for (let i = 0; i + 6 < data.length; i++) {
+    if (data[i] || data[i + 1] || data[i + 2] !== 1 || (data[i + 3] & 31) !== 7) continue;
+    let end = i + 4;
+    while (end + 2 < data.length && (data[end] || data[end + 1] || data[end + 2] > 1)) end++;
+    return data.subarray(i + 4, end).toHex();
+  }
+  return '';
+}
+
+function show(picture) {
+  if (newest) { newest.close(); newest = picture; return; }
+  newest = picture;
+  requestAnimationFrame(() => {
+    draw({ width: newest.displayWidth, height: newest.displayHeight, rotation: 'PORTRAIT', data: newest });
+    newest.close();
+    newest = null;
+  });
+}
+
+api.on('video', ({ key, data }) => {
+  if (key) {
+    const next = readSettings(data);
+    // A turned phone sends pictures in a new size.
+    if (next !== settings || decoder?.state !== 'configured') {
+      if (decoder && decoder.state !== 'closed') decoder.close();
+      settings = next;
+      decoder = new VideoDecoder({ output: show, error: () => { settings = ''; setTimeout(() => api.invoke('phone:info'), 500); } }); // asks for a new key frame
+      decoder.configure({ codec: `avc1.${next.slice(0, 6)}`, optimizeForLatency: true });
+    }
+  }
+  if (decoder?.state !== 'configured') return;
+  decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: performance.now() * 1000, data }));
+});
+
+/** The picture has to be drawn again right before reading it, because the canvas does not keep it. */
+function snapshot(type, longest = Infinity) {
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const scale = Math.min(1, longest / Math.max(canvas.width, canvas.height));
+  const copy = Object.assign(document.createElement('canvas'), { width: canvas.width * scale, height: canvas.height * scale });
+  copy.getContext('2d').drawImage(canvas, 0, 0, copy.width, copy.height);
+  return copy.toDataURL(type, .82);
+}
+api.on('snapshot', () => { if (frame.width) api.send('phone:picture', snapshot('image/jpeg', 1200)); });
+api.on('control', (on) => {
+  if (on && !control && state === 'running') toast('Du kannst das Handy jetzt vom PC aus bedienen');
+  control = on;
+});
 
 // Same numbers as in phone.css and in FRAME in main.js.
 const FRAME = { margin: 24, bezel: 12, gap: 14, bar: 54, panel: 310 };
@@ -73,6 +132,14 @@ addEventListener('resize', layout);
 /* ---------- state ---------- */
 
 const TOOLS = [...document.querySelectorAll('#tools > button:not(#library), .side')];
+/** Title and explanation for the time without a picture. */
+function describe(error) {
+  if (screenOff && state === 'running') return ['Bildschirm ist aus', 'Klicke zum Einschalten.'];
+  if (device?.real) return state === 'stopped' ? ['Nicht mehr verbunden', error || ''] : ['Schau auf dein Handy', 'Erlaube dort, dass dein Bildschirm übertragen wird.'];
+  if (state === 'stopped') return ['Das Gerät läuft nicht', error || ''];
+  if (state === 'stopping') return ['Wird gespeichert', ''];
+  return ['Android startet', device?.fresh ? 'Beim ersten Mal dauert das ein bis zwei Minuten.' : ''];
+}
 function showState(error) {
   const running = state === 'running';
   TOOLS.forEach((b) => { b.disabled = !running; });
@@ -81,16 +148,7 @@ function showState(error) {
   $('overlay').classList.toggle('dark', sleeping);
   $('face').className = `face ${sleeping ? 'asleep' : 'busy'}`;
   $('overlay-close').hidden = state !== 'stopped';
-  if (screenOff && running) {
-    $('status').textContent = 'Bildschirm ist aus';
-    $('detail').textContent = 'Klicke zum Einschalten.';
-  } else if (state === 'stopped') {
-    $('status').textContent = 'Das Gerät läuft nicht';
-    $('detail').textContent = error || '';
-  } else {
-    $('status').textContent = state === 'stopping' ? 'Wird gespeichert' : 'Android startet';
-    $('detail').textContent = state === 'stopping' ? '' : device?.fresh ? 'Beim ersten Mal dauert das ein bis zwei Minuten.' : '';
-  }
+  [$('status').textContent, $('detail').textContent] = describe(error);
 }
 function setState(next, error) {
   state = next;
@@ -98,10 +156,20 @@ function setState(next, error) {
   showState(error);
 }
 api.on('state', ({ state: s, error }) => setState(s, error));
+function setTip(button, tip) {
+  if (button.dataset.tip) button.dataset.tip = tip; else button.title = tip;
+  button.setAttribute('aria-label', tip);
+}
 api.invoke('phone:info').then((info) => {
   device = info.device;
   $('phone').dataset.color = device.color;
   document.title = device.name;
+  $('on-top').setAttribute('aria-pressed', String(info.onTop));
+  if (device.real) {
+    control = info.control;
+    for (const id of ['rotate', 'more']) $(id).remove();
+    for (const [id, tip] of [['close', 'Verbindung trennen'], ['power', 'Handy sperren'], ['side-power', 'Handy sperren'], ['install', 'Datei laden']]) setTip($(id), tip);
+  }
   layout();
   setState(info.state, info.error);
 });
@@ -185,6 +253,7 @@ function sendTouch(slot, { u, v }, down) {
 canvas.addEventListener('pointerdown', (e) => {
   canvas.focus();
   if (state !== 'running') return;
+  if (!control) toast('Öffne auf dem Handy die App PhoneEmulator und tippe bei „Steuerung vom PC“ auf Erlauben. Bis dahin kannst du nur zuschauen.', { bad: true });
   if (e.button === 2) { api.send('phone:key', 'GoBack'); return; }
   if (e.button === 1) { e.preventDefault(); api.send('phone:key', 'GoHome'); return; }
   if (e.button !== 0) return;
@@ -282,10 +351,15 @@ for (const [bar, side, key] of [['power', 'side-power', 'Power'], ['volume-up', 
 }
 for (const [id, key] of [['back', 'GoBack'], ['home', 'GoHome'], ['recents', 'AppSwitch']]) $(id).addEventListener('click', () => { api.send('phone:key', key); canvas.focus(); });
 $('rotate').addEventListener('click', async () => { $('rotate').disabled = true; await attempt('phone:rotate'); $('rotate').disabled = state !== 'running'; canvas.focus(); });
+$('on-top').addEventListener('click', async () => {
+  const r = await attempt('phone:on-top', $('on-top').getAttribute('aria-pressed') !== 'true');
+  if (r.ok) $('on-top').setAttribute('aria-pressed', String(r.value));
+  canvas.focus();
+});
 $('minimize').addEventListener('click', () => api.send('phone:minimize'));
 $('close').addEventListener('click', () => api.send('phone:close'));
 $('screenshot').addEventListener('click', async () => {
-  const r = await attempt('phone:screenshot');
+  const r = await attempt('phone:screenshot', device.real ? Uint8Array.fromBase64(snapshot('image/png').split(',')[1]) : undefined);
   if (r.ok) toast('Screenshot gespeichert und kopiert', { action: 'Anzeigen', onAction: () => api.invoke('phone:show-screenshot') });
 });
 
@@ -294,7 +368,7 @@ async function transfer(paths) {
   let done = '';
   for (const file of paths) {
     const name = file.split('\\').pop();
-    const apk = /\.apk$/i.test(name);
+    const apk = !device.real && /\.apk$/i.test(name);
     toast(`${name} wird ${apk ? 'installiert' : 'kopiert'}`, { sticky: true });
     try { await api.invoke('phone:send-file', file); done = apk ? `${name} ist installiert` : `${name} liegt im Ordner „Downloads“`; } catch (e) { failed.push(`${name}: ${e.message}`); }
   }
@@ -385,5 +459,5 @@ addEventListener('keydown', (e) => {
 });
 
 drawIcons();
-for (const button of document.querySelectorAll('[data-tip]')) button.setAttribute('aria-label', button.dataset.tip);
+for (const button of document.querySelectorAll('[data-tip]')) setTip(button, button.dataset.tip);
 showBattery();

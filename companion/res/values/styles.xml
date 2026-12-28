@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#e9ebf1</color>
+    <color name="raised">#ffffff</color>
+    <color name="ink">#14151b</color>
+    <color name="soft">#545867</color>
+    <color name="accent">#ff6429</color>
+    <color name="accent_ink">#1d0a02</color>
+    <bool name="light">true</bool>
+    <style name="App" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
+        <item name="android:windowLightNavigationBar">@bool/light</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

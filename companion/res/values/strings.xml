@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">PhoneEmulator</string>
+    <string name="control">Lässt deinen PC tippen, wischen und schreiben, solange die Verbindung steht. PhoneEmulator speichert nichts und schickt nur an den PC, den du verbunden hast.</string>
+</resources>

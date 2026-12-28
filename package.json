@@ -10,11 +10,13 @@
     "start": "electron .",
     "test": "node --test test/",
     "icon": "electron scripts/make-icon.js",
+    "companion": "node scripts/build-companion.js",
     "dist": "electron-builder --win"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
-    "@grpc/proto-loader": "^0.8.1"
+    "@grpc/proto-loader": "^0.8.1",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -26,8 +28,8 @@
     "files": [
       "src/**",
       "proto/**",
+      "assets/PhoneEmulator.apk",
       "build/icon.ico",
-      "assets/icon.svg",
       "package.json"
     ],
     "electronLanguages": [

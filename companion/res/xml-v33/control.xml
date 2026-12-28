@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Newer versions let the service type like a keyboard, so it does not get to see what is on the screen. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/control" android:canPerformGestures="true"
+    android:accessibilityFeedbackType="feedbackGeneric" android:accessibilityFlags="flagDefault|flagInputMethodEditor"/>

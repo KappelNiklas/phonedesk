@@ -14,6 +14,7 @@
   <button class="side" id="side-down" title="Leiser" aria-label="Leiser" tabindex="-1"></button>
   <button class="side" id="side-power" title="Ein/Aus" aria-label="Ein/Aus" tabindex="-1"></button>
   <div class="front"></div>
+  <i class="handle left"></i><i class="handle bottom"></i><i class="handle far"></i>
   <div class="screen" id="stage">
     <canvas id="screen" tabindex="0" aria-label="Gerätebildschirm"></canvas>
     <div id="overlay" class="wall">
@@ -33,7 +34,9 @@
 </main>
 
 <nav id="tools" aria-label="Gerätetasten">
+  <div id="move" data-icon="grip" aria-hidden="true"></div>
   <div class="window">
+    <button id="on-top" data-icon="ontop" data-tip="Immer im Vordergrund" aria-pressed="false"></button>
     <button id="minimize" data-icon="minus" data-tip="Minimieren"></button>
     <button id="close" data-icon="x" data-tip="Speichern und ausschalten"></button>
   </div>
@@ -80,6 +83,7 @@
   </section>
 </aside>
 <script src="icons.js"></script>
+<script src="eyes.js"></script>
 <script src="phone.js"></script>
 </body>
 </html>

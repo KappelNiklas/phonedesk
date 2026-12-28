@@ -74,10 +74,9 @@ option::checkmark { color: var(--accent-text); }
 
 /* The face from the logo: two eyes that show what the device is doing. */
 .face { display: flex; justify-content: center; gap: var(--eye-gap, 22%); width: var(--eyes, 46%); aspect-ratio: 1.35; }
-.face i { flex: 1; border-radius: 99px; background: #fff; animation: blink 5.5s infinite; transition: scale .35s, translate .35s; }
+.face i { flex: 1; border-radius: 99px; background: #fff; animation: blink 5.5s infinite; translate: calc(var(--look-x, 0) * 62%) calc(var(--look-y, 0) * 26%); transition: scale .35s, translate .14s ease-out; }
 .face.asleep i { animation: none; scale: 1 .1; translate: 0 38%; opacity: .75; }
-.face.busy { animation: glance 3.4s ease-in-out infinite; }
+.face.busy i { animation-duration: 2.4s; }
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.08); } }
-@keyframes glance { 0%, 18%, 100% { translate: -16% 0; } 32%, 60% { translate: 16% 0; } 76%, 86% { translate: 4% -12%; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

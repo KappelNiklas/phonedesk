@@ -9,12 +9,22 @@
 <link rel="stylesheet" href="library.css">
 </head>
 <body data-view="home">
-<div id="ambient" aria-hidden="true"></div>
-<header><img src="../../assets/icon.svg" width="26" height="26" alt=""><span>PhoneEmulator</span></header>
+<header>
+  <svg id="logo" viewBox="0 0 28 28" aria-hidden="true">
+    <rect width="28" height="28" fill="#ff6429"/>
+    <rect x="5" y="5" width="18" height="28" rx="5" fill="#160b08"/>
+    <g fill="#fff"><rect x="8" y="10" width="4" height="8" rx="2"/><rect x="16" y="10" width="4" height="8" rx="2"/></g>
+  </svg>
+  <span>PhoneEmulator</span>
+</header>
 <div id="hero"><div id="tilt"></div><div id="floor"></div></div>
 
 <main>
   <p id="notice" role="alert" hidden></p>
+
+  <nav id="kind" aria-label="Art des Geräts">
+    <button type="button" id="kind-emulator">Emulator</button><button type="button" id="kind-real">Echtes Handy</button>
+  </nav>
 
   <section id="home" hidden>
     <h1 id="name"></h1>
@@ -22,7 +32,8 @@
     <p id="state" role="status"></p>
     <div class="actions">
       <button class="btn primary big" id="start" data-icon="play"><span></span></button>
-      <button class="btn big" id="stop" data-icon="power"><span>Ausschalten</span></button>
+      <button class="btn big" id="show-code" data-icon="qr"><span>Code zeigen</span></button>
+      <button class="btn big" id="stop" data-icon="power"><span></span></button>
       <button class="btn big square" id="more" data-icon="more" aria-label="Weitere Aktionen" aria-haspopup="menu"></button>
     </div>
   </section>
@@ -58,6 +69,17 @@
     </div>
   </form>
 
+  <section id="pair" hidden>
+    <ol>
+      <li><b>Code scannen</b>Öffne die Kamera deines Android-Handys. Es muss im selben WLAN sein wie der PC.</li>
+      <li><b>App laden</b>Die Seite, die sich öffnet, bringt die App aufs Handy.</li>
+      <li><b>Verbinden</b>Tippe danach auf derselben Seite auf „Verbinden“.</li>
+    </ol>
+    <p id="pair-hint">Fragt Windows nach der Firewall, wähle „Zulassen“.</p>
+    <p class="error" id="pair-error" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="btn big" id="pair-retry" data-icon="refresh">Noch einmal</button><button type="button" class="btn big" id="pair-close">Abbrechen</button></div>
+  </section>
+
   <section id="license" hidden>
     <h1>Kurz zustimmen</h1>
     <p>Android kommt direkt von Google. Dafür gelten Googles Bedingungen.</p>
@@ -82,6 +104,7 @@
   <button role="menuitem" data-action="cold" data-icon="refresh">Neu hochfahren</button>
   <button role="menuitem" data-action="wipe" data-icon="eraser">Auf Werkszustand zurücksetzen</button>
   <button role="menuitem" data-action="delete" data-icon="trash" class="error">Gerät löschen</button>
+  <button role="menuitem" data-action="forget" data-real="1" data-icon="trash" class="error">Handy entfernen</button>
 </div>
 
 <dialog id="confirm" aria-labelledby="confirm-title">
@@ -91,6 +114,7 @@
 </dialog>
 <script src="icons.js"></script>
 <script src="device.js"></script>
+<script src="eyes.js"></script>
 <script src="library.js"></script>
 </body>
 </html>
