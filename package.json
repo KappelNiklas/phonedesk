@@ -1,8 +1,8 @@
 {
   "name": "phoneemulator",
-  "productName": "PhoneEmulator",
+  "productName": "PhoneDesk",
   "version": "1.1.0",
-  "description": "Android-Gerät als Windows-App",
+  "description": "Android-Geräte emulieren und echte Handys am PC bedienen",
   "author": "Niki1909",
   "private": true,
   "main": "src/main/main.js",
@@ -24,11 +24,11 @@
   },
   "build": {
     "appId": "de.niki1909.phoneemulator",
-    "productName": "PhoneEmulator",
+    "productName": "PhoneDesk",
     "files": [
       "src/**",
       "proto/**",
-      "assets/PhoneEmulator.apk",
+      "assets/PhoneDesk.apk",
       "build/icon.ico",
       "package.json"
     ],
@@ -56,10 +56,10 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "PhoneEmulator-Setup-${version}.${ext}"
+      "artifactName": "PhoneDesk-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "PhoneEmulator-Portable-${version}.${ext}"
+      "artifactName": "PhoneDesk-Portable-${version}.${ext}"
     }
   }
 }

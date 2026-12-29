@@ -268,7 +268,7 @@ function sendTouch(slot, { u, v }, down) {
 canvas.addEventListener('pointerdown', (e) => {
   canvas.focus();
   if (state !== 'running') return;
-  if (!control) toast('Öffne auf dem Handy die App PhoneEmulator und tippe bei „Steuerung vom PC“ auf Erlauben. Bis dahin kannst du nur zuschauen.', { bad: true });
+  if (!control) toast('Öffne auf dem Handy die App PhoneDesk und tippe bei „Steuerung vom PC“ auf Erlauben. Bis dahin kannst du nur zuschauen.', { bad: true });
   if (e.button === 2) { api.send('phone:key', 'GoBack'); return; }
   if (e.button === 1) { e.preventDefault(); api.send('phone:key', 'GoHome'); return; }
   if (e.button !== 0) return;

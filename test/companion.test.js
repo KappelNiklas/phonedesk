@@ -74,7 +74,7 @@ test('Koppeln, übertragen, trennen und mit dem Schlüssel wiederkommen', async 
   const link = linkOf(url);
   const web = `http://127.0.0.1:${new URL(url).port}`;
   assert.equal(await (await fetch(`${web}/`)).text(), 'PAGE');
-  assert.equal(await (await fetch(`${web}/PhoneEmulator.apk`)).text(), 'APK');
+  assert.equal(await (await fetch(`${web}/PhoneDesk.apk`)).text(), 'APK');
   assert.equal((await fetch(`${web}/../package.json`)).status, 404);
 
   const phone = new Phone(Number(link.get('p')));

@@ -31,7 +31,7 @@ function der(type, ...parts) {
 function createIdentity() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const algorithm = der(0x30, der(0x06, Buffer.from('2a8648ce3d040302', 'hex'))); // ecdsa-with-SHA256
-  const name = der(0x30, der(0x31, der(0x30, der(0x06, Buffer.from('550403', 'hex')), der(0x0c, Buffer.from('PhoneEmulator')))));
+  const name = der(0x30, der(0x31, der(0x30, der(0x06, Buffer.from('550403', 'hex')), der(0x0c, Buffer.from('PhoneDesk')))));
   const time = (text) => der(0x17, Buffer.from(text));
   const serial = crypto.randomBytes(12);
   serial[0] = serial[0] & 0x3f | 0x40; // positive and without a leading zero
@@ -274,13 +274,13 @@ class Companion extends EventEmitter {
   }
 
   serve(request, response) {
-    const files = { '/': [this.page, 'text/html; charset=utf-8'], '/PhoneEmulator.apk': [this.apk, 'application/vnd.android.package-archive'] };
+    const files = { '/': [this.page, 'text/html; charset=utf-8'], '/PhoneDesk.apk': [this.apk, 'application/vnd.android.package-archive'] };
     const [file, type] = files[request.url.split('?')[0]] || [];
     if (!file || !['GET', 'HEAD'].includes(request.method)) { response.writeHead(404).end(); return; }
     const body = fs.readFileSync(file);
     response.writeHead(200, {
       'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-      ...(file === this.apk ? { 'Content-Disposition': 'attachment; filename="PhoneEmulator.apk"' } : { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'" }),
+      ...(file === this.apk ? { 'Content-Disposition': 'attachment; filename="PhoneDesk.apk"' } : { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'" }),
     });
     response.end(request.method === 'HEAD' ? undefined : body);
   }

@@ -9,12 +9,13 @@ const setup = require('./setup');
 const { Session } = require('./emulator');
 const { Companion } = require('./companion');
 
-if (process.env.PHONEEMULATOR_HOME) app.setPath('userData', path.join(DATA, 'ui'));
+// The app used to be called PhoneEmulator. Folders and IDs keep that name, so that updates find devices, settings and paired phones.
+app.setPath('userData', process.env.PHONEEMULATOR_HOME ? path.join(DATA, 'ui') : path.join(app.getPath('appData'), 'PhoneEmulator'));
 app.setAppUserModelId('de.niki1909.phoneemulator');
 
 const UI = path.join(__dirname, '..', 'ui');
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.ico');
-const APP = path.join(__dirname, '..', '..', 'assets', 'PhoneEmulator.apk');
+const APP = path.join(__dirname, '..', '..', 'assets', 'PhoneDesk.apk');
 const SETTINGS = path.join(DATA, 'settings.json');
 
 // Everything around the picture. Must match the variables in phone.css and FRAME in phone.js.
@@ -49,7 +50,7 @@ nativeTheme.on('updated', () => library?.setTitleBarOverlay(titleBar()));
 function openLibrary() {
   if (library) { library.show(); library.focus(); return; }
   library = new BrowserWindow({
-    width: 1160, height: 760, minWidth: 900, minHeight: 600, show: false, icon: ICON, title: 'PhoneEmulator', webPreferences,
+    width: 1160, height: 760, minWidth: 900, minHeight: 600, show: false, icon: ICON, title: 'PhoneDesk', webPreferences,
     titleBarStyle: 'hidden', titleBarOverlay: titleBar(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#101117' : '#e9ebf1',
   });
   lockDown(library);
@@ -196,7 +197,7 @@ async function startDevice(id, options = {}) {
   }
   const device = devices().find((d) => d.id === id);
   if (!device) throw new Error('Dieses Gerät gibt es nicht mehr.');
-  if (device.real) throw new Error('Öffne auf dem Handy die App PhoneEmulator und tippe auf Verbinden.');
+  if (device.real) throw new Error('Öffne auf dem Handy die App PhoneDesk und tippe auf Verbinden.');
   if (!setup.engineReady()) throw new Error('Die Android-Engine fehlt. Richte das Gerät neu ein.');
 
   const session = new Session(device);
@@ -419,7 +420,7 @@ onPhone('phone:resize', (phone, side) => {
 });
 handlePhone('phone:screenshot', async (phone, picture) => {
   const png = phone.session.real ? Buffer.from(picture) : await phone.session.screenshot();
-  const dir = path.join(app.getPath('pictures'), 'PhoneEmulator');
+  const dir = path.join(app.getPath('pictures'), 'PhoneDesk');
   fs.mkdirSync(dir, { recursive: true });
   const stamp = new Date().toLocaleString('sv-SE').replace(/[: ]/g, '-');
   const file = path.join(dir, `Screenshot_${stamp}.png`);

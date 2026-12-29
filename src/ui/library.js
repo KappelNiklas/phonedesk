@@ -133,7 +133,7 @@ function drawHome() {
   const running = d.state === 'running';
   $('name').textContent = d.name;
   $('name').className = d.name.length > 16 ? 'long' : '';
-  $('facts').textContent = d.real ? off ? 'Öffne auf dem Handy die App PhoneEmulator und tippe auf „Verbinden“.' : `${d.android}, echtes Handy` : `${d.android}${d.playStore ? ' mit Play Store' : ''}, ${Math.round(d.ram / 1024)} GB RAM`;
+  $('facts').textContent = d.real ? off ? 'Öffne auf dem Handy die App PhoneDesk und tippe auf „Verbinden“.' : `${d.android}, echtes Handy` : `${d.android}${d.playStore ? ' mit Play Store' : ''}, ${Math.round(d.ram / 1024)} GB RAM`;
   $('state').textContent = stateOf(d);
   $('state').className = running ? 'on' : off ? '' : 'busy';
   $('start').querySelector('span').textContent = off ? 'Einschalten' : 'Fenster zeigen';

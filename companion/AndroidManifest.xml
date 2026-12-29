@@ -5,6 +5,9 @@
     <!-- For the sound of other apps. The microphone is never used. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <!-- For scanning the code on the PC. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
@@ -23,6 +26,8 @@
                 <data android:scheme="phoneemulator" android:host="pair"/>
             </intent-filter>
         </activity>
+
+        <activity android:name=".ScanActivity" android:exported="false"/>
 
         <service android:name=".CaptureService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
 

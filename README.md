@@ -1,6 +1,6 @@
 <img src="assets/icon.svg" width="96" height="96" alt="">
 
-# PhoneEmulator
+# PhoneDesk
 
 Windows-App, die Android-Handys und -Tablets emuliert. Jedes Gerät läuft in einem eigenen Fenster in Form eines Handys, hat eine Gehäusefarbe nach Wahl und behält Apps und Daten.
 
@@ -43,16 +43,16 @@ Du brauchst ein Handy mit Android 10 oder neuer im selben WLAN wie der PC. iPhon
 2. Den QR-Code mit der Handykamera scannen. Es öffnet sich eine Seite, die vom PC kommt.
 3. Dort „App laden“ antippen und die App installieren. Weil sie nicht aus dem Play Store kommt, fragen Browser, Android und Play Protect nach.
 4. Zurück auf der Seite „Verbinden“ antippen und die Übertragung des ganzen Bildschirms erlauben.
-5. Zum Bedienen vom PC in der App bei „Steuerung vom PC“ auf „Erlauben“ tippen und PhoneEmulator in den Bedienungshilfen einschalten. Verweigert Android das, zeigt die App den Weg über „Eingeschränkte Einstellungen zulassen“.
+5. Zum Bedienen vom PC in der App bei „Steuerung vom PC“ auf „Erlauben“ tippen und PhoneDesk in den Bedienungshilfen einschalten. Verweigert Android das, zeigt die App den Weg über „Eingeschränkte Einstellungen zulassen“.
 
-Beim nächsten Mal reicht in der App ein Tipp auf „Verbinden“, ohne Code.
+Beim nächsten Mal reicht in der App ein Tipp auf „Verbinden“, ohne Code. Braucht es doch einen neuen, scannt ihn auch die App selbst: „Neuen Code scannen“ antippen und die Kamera auf den Code am PC halten.
 
 Maus, Tastatur, Screenshot und Dateien funktionieren wie bei einem emulierten Gerät. Unterschiede:
 
 - Android fragt bei jeder Verbindung, ob es den Bildschirm übertragen darf.
 - Wird ein Handy mit Bildschirmsperre gesperrt, beendet neueres Android die Übertragung.
 - Geschützte Inhalte wie Banking-Apps, Passwortfelder oder Netflix bleiben schwarz.
-- Den Ton spielt der PC, das Handy bleibt solange stumm. Dafür fragt die App nach „Audio aufnehmen“, das Mikrofon benutzt sie nicht. Manche Apps verbieten das Mitschneiden und bleiben still, Telefonate auch. Die Lautstärketasten im Fenster stellen den PC-Ton ein.
+- Den Ton spielt der PC, das Handy bleibt solange stumm, auch wenn du dort die Lautstärketasten drückst. Klingeln, Benachrichtigungen und Wecker sind weiter am Handy zu hören. Dafür fragt die App nach „Audio aufnehmen“, das Mikrofon benutzt sie nicht. Manche Apps verbieten das Mitschneiden und bleiben still, Telefonate auch. Die Lautstärketasten im Fenster stellen den PC-Ton ein.
 - Das Bild hat höchstens 1920 Pixel an der langen Seite.
 - Vor Android 13 gehen beim Tippen nur Text, Rücktaste und Eingabetaste, keine Kürzel mit Strg außer Einfügen.
 
@@ -66,7 +66,7 @@ npm start        # App starten
 npm test         # Tests
 npm run dist     # Installer und portable EXE nach dist/
 npm run icon     # build/icon.ico aus assets/icon.svg erzeugen
-npm run companion # Handy-App nach assets/PhoneEmulator.apk bauen
+npm run companion # Handy-App nach assets/PhoneDesk.apk bauen
 ```
 
 - `src/main/emulator.js` startet und steuert ein laufendes Gerät
@@ -78,6 +78,8 @@ npm run companion # Handy-App nach assets/PhoneEmulator.apk bauen
 - `companion/` ist die Handy-App
 
 Die Handy-App braucht zum Bauen ein Android-SDK mit Build-Tools und ein JDK. Der Schlüssel, mit dem sie signiert wird, liegt nicht im Repo, sondern in `%USERPROFILE%.androidphoneemulator-handy.jks`, das Passwort daneben. Beides sichern: Mit einem anderen Schlüssel gebaute Versionen lassen sich nicht über die alte installieren.
+
+Die App hieß früher PhoneEmulator. Ordner und interne Kennungen behalten diesen Namen, damit Updates vorhandene Geräte und gekoppelte Handys finden. Den QR-Code liest die Handy-App mit [ZXing](https://github.com/zxing/zxing) (Apache-Lizenz 2.0).
 
 Geräte und Downloads liegen in `%LOCALAPPDATA%\PhoneEmulator`. Mit der Umgebungsvariable `PHONEEMULATOR_HOME` lässt sich der Ort ändern, mit `PHONEEMULATOR_ONLY_OWN_SDK=1` ignoriert die App ein vorhandenes Android-SDK.
 

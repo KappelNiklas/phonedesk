@@ -94,7 +94,7 @@ public class CaptureService extends Service implements Link.Receiver {
             }
         }, main);
         power = getSystemService(PowerManager.class);
-        awake = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "PhoneEmulator:screen");
+        awake = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "PhoneDesk:screen");
         awake.acquire();
         IntentFilter switched = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         switched.addAction(Intent.ACTION_SCREEN_ON);
@@ -188,7 +188,7 @@ public class CaptureService extends Service implements Link.Receiver {
             encoder = codec;
             surface = target;
             int density = getResources().getConfiguration().densityDpi;
-            if (display == null) display = projection.createVirtualDisplay("PhoneEmulator", width, height, density, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, target, null, video);
+            if (display == null) display = projection.createVirtualDisplay("PhoneDesk", width, height, density, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, target, null, video);
             // The surface first: Android fits the picture into the surface it finds at the moment of the resize.
             else { display.setSurface(target); display.resize(width, height, density); }
         } catch (IllegalArgumentException | IllegalStateException e) { codec.release(); throw e; }
@@ -203,6 +203,7 @@ public class CaptureService extends Service implements Link.Receiver {
 
     private AudioRecord recorder;
     private boolean muted;
+    private int before = -1; // volume to go back to where muting alone did not work
 
     /** Passes on what the apps play. Runs again once the permission is there. Everything but the reading runs on the main thread. */
     void listen() {
@@ -224,11 +225,12 @@ public class CaptureService extends Service implements Link.Receiver {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
             byte[] piece = new byte[1920]; // 10 ms
             try {
-                while (running) {
+                for (int i = 0; running; i++) {
+                    if (i % 10 == 0) mute(true); // the volume keys of the phone and other apps can undo it at any time
                     int n = record.read(piece, 0, piece.length);
                     if (n < 0) break;
                     boolean silent = true;
-                    for (int i = 0; i < n && silent; i++) silent = piece[i] == 0;
+                    for (int b = 0; b < n && silent; b++) silent = piece[b] == 0;
                     if (!silent) link.write(Link.AUDIO, n == piece.length ? piece : Arrays.copyOf(piece, n));
                 }
             } catch (IOException e) { /* the reader notices as well */ }
@@ -237,14 +239,27 @@ public class CaptureService extends Service implements Link.Receiver {
     }
 
     /** The sound should not come out of phone and PC. Capturing does not depend on the volume. */
-    private void mute(boolean on) {
+    private synchronized void mute(boolean on) {
         AudioManager audio = getSystemService(AudioManager.class);
-        if (on == audio.isStreamMute(AudioManager.STREAM_MUSIC) || !on && !muted) return;
+        int music = AudioManager.STREAM_MUSIC;
         try {
-            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);
-            muted = on;
+            if (on) {
+                if (!running || silent(audio)) return;
+                muted = true;
+                int volume = audio.getStreamVolume(music);
+                audio.adjustStreamVolume(music, AudioManager.ADJUST_MUTE, 0);
+                if (silent(audio)) return;
+                if (before < 0) before = volume;
+                audio.setStreamVolume(music, 0, 0);
+            } else if (muted) {
+                audio.adjustStreamVolume(music, AudioManager.ADJUST_UNMUTE, 0);
+                if (before >= 0) audio.setStreamVolume(music, before, 0);
+                muted = false;
+            }
         } catch (SecurityException e) { /* do not disturb is on */ }
     }
+
+    private static boolean silent(AudioManager audio) { return audio.isStreamMute(AudioManager.STREAM_MUSIC) || audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0; }
 
     /* ---------- messages from the PC ---------- */
 
@@ -266,7 +281,7 @@ public class CaptureService extends Service implements Link.Receiver {
 
     @SuppressWarnings("deprecation")
     private void wake() {
-        power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "PhoneEmulator:wake").acquire(1000);
+        power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "PhoneDesk:wake").acquire(1000);
     }
 
     private void play(String type, JSONObject m) throws JSONException {

@@ -21,11 +21,16 @@ final class Store {
         return id;
     }
 
+    static boolean complete(Uri link) {
+        String port = link.getQueryParameter("p"), print = link.getQueryParameter("f");
+        return link.getQueryParameter("h") != null && port != null && port.matches("\\d{2,5}") && print != null && print.matches("[0-9a-f]{64}") && link.getQueryParameter("s") != null;
+    }
+
     /** Takes over the link from the pairing page. Returns false when something is missing. */
     boolean pair(Uri link) {
-        String hosts = link.getQueryParameter("h"), port = link.getQueryParameter("p"), print = link.getQueryParameter("f"), secret = link.getQueryParameter("s");
-        if (hosts == null || port == null || !port.matches("\\d{2,5}") || print == null || !print.matches("[0-9a-f]{64}") || secret == null) return false;
-        prefs.edit().putString("hosts", hosts).putInt("port", Integer.parseInt(port)).putString("print", print).putString("secret", secret).remove("token").remove("name").apply();
+        if (!complete(link)) return false;
+        prefs.edit().putString("hosts", link.getQueryParameter("h")).putInt("port", Integer.parseInt(link.getQueryParameter("p")))
+            .putString("print", link.getQueryParameter("f")).putString("secret", link.getQueryParameter("s")).remove("token").remove("name").apply();
         return true;
     }
 

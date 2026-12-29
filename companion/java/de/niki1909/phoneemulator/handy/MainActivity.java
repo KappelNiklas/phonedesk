@@ -3,6 +3,7 @@ package de.niki1909.phoneemulator.handy;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -30,7 +31,7 @@ import android.widget.TextView;
 import java.io.IOException;
 
 public class MainActivity extends Activity {
-    private static final int CONSENT = 1, PERMISSIONS = 2, SOUND = 3;
+    private static final int CONSENT = 1, PERMISSIONS = 2, SOUND = 3, SCAN = 4;
     private static final int FULL = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static MainActivity visible;
@@ -40,7 +41,7 @@ public class MainActivity extends Activity {
     private FaceView face;
     private TextView title, text, controlText;
     private View sound; // only there while the permission is missing
-    private Button connect, allow, forget;
+    private Button connect, scan, allow, forget;
 
     /** Something about the connection changed. Can be called from any thread. */
     static void changed() { MAIN.post(() -> { if (visible != null) visible.draw(); }); }
@@ -49,10 +50,10 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         store = new Store(this);
         build();
-        if (saved == null) open(getIntent());
+        if (saved == null) opened(getIntent());
     }
 
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); open(intent); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); opened(intent); }
     @Override protected void onResume() {
         super.onResume();
         visible = this;
@@ -67,10 +68,14 @@ public class MainActivity extends Activity {
     /* ---------- connect ---------- */
 
     /** The pairing page opens the app with everything it needs to know about the PC. */
-    private void open(Intent intent) {
+    private void opened(Intent intent) {
         Uri link = intent.getData();
         if (link == null) return;
         intent.setData(null);
+        pair(link);
+    }
+
+    private void pair(Uri link) {
         if (Link.current != null) Link.current.close();
         if (store.pair(link)) connect(); else CaptureService.trouble = "Der Code ist unvollständig. Scanne ihn am PC noch einmal.";
     }
@@ -95,7 +100,7 @@ public class MainActivity extends Activity {
             } catch (Link.Refused e) {
                 problem = e.getMessage();
             } catch (IOException e) {
-                problem = "Der PC ist nicht erreichbar. Läuft PhoneEmulator dort, und sind beide im selben WLAN? Klappt es trotzdem nicht, scanne den Code am PC noch einmal.";
+                problem = "Der PC ist nicht erreichbar. Läuft PhoneDesk dort, und sind beide im selben WLAN? Klappt es trotzdem nicht, scanne den Code am PC noch einmal.";
             }
             String trouble = problem;
             runOnUiThread(() -> {
@@ -125,6 +130,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == SCAN && result == RESULT_OK) pair(data.getData());
         if (code != CONSENT || Link.current == null) return;
         if (result == RESULT_OK) startForegroundService(new Intent(this, CaptureService.class).putExtra("consent", data));
         else Link.current.close();
@@ -134,7 +140,7 @@ public class MainActivity extends Activity {
 
     private void allowControl() {
         new AlertDialog.Builder(this).setTitle("Steuerung erlauben")
-            .setMessage("Tippe in der nächsten Liste auf PhoneEmulator und schalte es ein.\n\nDamit kann dein PC tippen, wischen und schreiben, aber nur, solange die Verbindung steht.")
+            .setMessage("Tippe in der nächsten Liste auf PhoneDesk und schalte es ein.\n\nDamit kann dein PC tippen, wischen und schreiben, aber nur, solange die Verbindung steht.")
             .setPositiveButton("Weiter", (d, w) -> { tried = true; startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); })
             .setNegativeButton("Abbrechen", null).show();
     }
@@ -176,22 +182,30 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private Button button(String name, int background, int color, View.OnClickListener action) {
-        Button b = new Button(this, null, 0);
+    private Button button(String name, int background, int color, View.OnClickListener action) { return button(this, name, background, color, action); }
+
+    static Button button(Context context, String name, int background, int color, View.OnClickListener action) {
+        float density = context.getResources().getDisplayMetrics().density;
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(18 * density);
+        shape.setColor(context.getColor(background));
+        Button b = new Button(context, null, 0);
         b.setText(name);
         b.setAllCaps(false);
         b.setGravity(Gravity.CENTER);
         b.setTextSize(17);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        b.setTextColor(getColor(color));
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x30888888), box(background, 18), null));
-        b.setPadding(dp(22), 0, dp(22), 0);
-        b.setMinHeight(dp(56));
+        b.setTextColor(context.getColor(color));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x30888888), shape, null));
+        b.setPadding(Math.round(22 * density), 0, Math.round(22 * density), 0);
+        b.setMinHeight(Math.round(56 * density));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(action);
         return b;
     }
+
+    private void paint(Button b, int color) { ((GradientDrawable) ((RippleDrawable) b.getBackground()).getDrawable(0)).setColor(getColor(color)); }
 
     private static <T extends View> T add(LinearLayout list, T view, int height, int top) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(FULL, height);
@@ -214,6 +228,7 @@ public class MainActivity extends Activity {
         connect = add(list, button("Verbinden", R.color.accent, R.color.accent_ink, v -> {
             if (!CaptureService.running) connect(); else if (Link.current != null) Link.current.close();
         }), WRAP, dp(24));
+        scan = add(list, button("", R.color.accent, R.color.accent_ink, v -> startActivityForResult(new Intent(this, ScanActivity.class), SCAN)), WRAP, dp(12));
 
         LinearLayout card = add(list, column(), WRAP, dp(28));
         card.setPadding(dp(20), dp(18), dp(20), dp(20));
@@ -252,7 +267,12 @@ public class MainActivity extends Activity {
             : on ? "Dein Bildschirm ist auf dem PC zu sehen."
             : trouble != null ? trouble
             : known ? "Tippe auf Verbinden, dann erscheint dieses Handy auf " + pc + ". Android fragt jedes Mal, ob es den Bildschirm übertragen darf."
-            : "Öffne PhoneEmulator auf dem PC, wähle „Echtes Handy“ und scanne den Code mit der Kamera.");
+            : "Öffne PhoneDesk auf dem PC, wähle „Echtes Handy“ und scanne den Code hier.");
+        boolean first = !known;
+        scan.setVisibility(on || connecting ? View.GONE : View.VISIBLE);
+        scan.setText(first ? "Code scannen" : "Neuen Code scannen");
+        scan.setTextColor(getColor(first ? R.color.accent_ink : R.color.ink));
+        paint(scan, first ? R.color.accent : R.color.raised);
         connect.setVisibility(known ? View.VISIBLE : View.GONE);
         connect.setEnabled(!connecting);
         connect.setAlpha(connecting ? .5f : 1);
