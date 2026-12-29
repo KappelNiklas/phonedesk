@@ -5,7 +5,7 @@ const INVOKE = new Set(['devices', 'images', 'plan', 'create', 'cancel', 'start'
   'phone:info', 'phone:rotate', 'phone:on-top', 'phone:panel', 'phone:screenshot', 'phone:show-screenshot', 'phone:pick', 'phone:send-file', 'phone:battery',
   'phone:battery-get', 'phone:location', 'phone:sms', 'phone:call', 'phone:microphone', 'phone:library']);
 const SEND = new Set(['phone:ack', 'phone:view', 'phone:touch', 'phone:type', 'phone:key', 'phone:shortcut', 'phone:resize', 'phone:minimize', 'phone:close', 'phone:picture']);
-const RECEIVE = new Set(['devices', 'progress', 'state', 'frame', 'power', 'audio', 'toast', 'cursor', 'video', 'control', 'snapshot']);
+const RECEIVE = new Set(['devices', 'progress', 'state', 'frame', 'power', 'audio', 'sound', 'toast', 'cursor', 'video', 'control', 'snapshot']);
 
 contextBridge.exposeInMainWorld('api', {
   async invoke(channel, ...args) {

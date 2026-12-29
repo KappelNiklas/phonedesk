@@ -1,5 +1,6 @@
 package de.niki1909.phoneemulator.handy;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.app.Notification;
@@ -12,11 +13,16 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.graphics.Point;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioPlaybackCaptureConfiguration;
+import android.media.AudioRecord;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
@@ -29,11 +35,13 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.Process;
 import android.provider.MediaStore;
 import android.view.Surface;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -41,6 +49,7 @@ import org.json.JSONObject;
 public class CaptureService extends Service implements Link.Receiver {
     static final String STOP = "stop";
     static volatile boolean running;
+    static CaptureService instance;
     /** Shown in the app after the connection ended by itself. */
     static volatile String trouble;
 
@@ -92,6 +101,8 @@ public class CaptureService extends Service implements Link.Receiver {
         registerReceiver(screen, switched);
         getSystemService(DisplayManager.class).registerDisplayListener(turned, video);
         video.post(this::film);
+        instance = this;
+        listen();
         MainActivity.changed();
         return START_NOT_STICKY;
     }
@@ -188,6 +199,53 @@ public class CaptureService extends Service implements Link.Receiver {
         codec.release();
     }
 
+    /* ---------- sound ---------- */
+
+    private AudioRecord recorder;
+    private boolean muted;
+
+    /** Passes on what the apps play. Runs again once the permission is there. Everything but the reading runs on the main thread. */
+    void listen() {
+        if (recorder != null || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+        AudioRecord record;
+        try {
+            record = new AudioRecord.Builder()
+                .setAudioPlaybackCaptureConfig(new AudioPlaybackCaptureConfiguration.Builder(projection)
+                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build())
+                .setAudioFormat(new AudioFormat.Builder().setSampleRate(48_000).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                .setBufferSizeInBytes(38_400).build();
+            record.startRecording();
+        } catch (RuntimeException e) { return; } // this phone cannot do it, the picture works anyway
+        if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) { record.release(); return; }
+        recorder = record;
+        mute(true);
+        Link.tell("sound", "on", true);
+        new Thread(() -> {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+            byte[] piece = new byte[1920]; // 10 ms
+            try {
+                while (running) {
+                    int n = record.read(piece, 0, piece.length);
+                    if (n < 0) break;
+                    boolean silent = true;
+                    for (int i = 0; i < n && silent; i++) silent = piece[i] == 0;
+                    if (!silent) link.write(Link.AUDIO, n == piece.length ? piece : Arrays.copyOf(piece, n));
+                }
+            } catch (IOException e) { /* the reader notices as well */ }
+            record.release();
+        }, "sound").start();
+    }
+
+    /** The sound should not come out of phone and PC. Capturing does not depend on the volume. */
+    private void mute(boolean on) {
+        AudioManager audio = getSystemService(AudioManager.class);
+        if (on == audio.isStreamMute(AudioManager.STREAM_MUSIC) || !on && !muted) return;
+        try {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);
+            muted = on;
+        } catch (SecurityException e) { /* do not disturb is on */ }
+    }
+
     /* ---------- messages from the PC ---------- */
 
     @Override public void message(String type, JSONObject m) {
@@ -280,6 +338,8 @@ public class CaptureService extends Service implements Link.Receiver {
         super.onDestroy();
         if (link == null) return;
         running = false;
+        instance = null;
+        mute(false);
         dropFile();
         if (ControlService.instance != null) ControlService.instance.release();
         unregisterReceiver(screen);

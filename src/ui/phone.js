@@ -167,6 +167,7 @@ api.invoke('phone:info').then((info) => {
   $('on-top').setAttribute('aria-pressed', String(info.onTop));
   if (device.real) {
     control = info.control;
+    sound = info.sound;
     for (const id of ['rotate', 'more']) $(id).remove();
     for (const [id, tip] of [['close', 'Verbindung trennen'], ['power', 'Handy sperren'], ['side-power', 'Handy sperren'], ['install', 'Datei laden']]) setTip($(id), tip);
   }
@@ -196,8 +197,22 @@ const attempt = async (channel, ...args) => {
 
 let audio = null;
 let playhead = 0;
+let volume = null; // real phones are muted while their sound plays here, so the volume keys work on this side
+let level = 1;
+let sound = false;
+api.on('sound', (on) => { sound = on; });
+function changeVolume(step) {
+  level = Math.max(0, Math.min(1, Math.round((level + step) * 10) / 10));
+  // The ear hears loudness logarithmically.
+  if (volume) volume.gain.value = level ** 2;
+  toast(level ? `Lautstärke ${Math.round(level * 100)} %` : 'Stumm');
+}
 api.on('audio', (bytes) => {
-  audio ??= new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+  if (!audio) {
+    audio = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    volume = new GainNode(audio, { gain: level ** 2 });
+    volume.connect(audio.destination);
+  }
   // slice() copies to an even address, which Int16Array insists on.
   const samples = new Int16Array(bytes.slice().buffer);
   const buffer = audio.createBuffer(2, samples.length >> 1, 48000);
@@ -211,7 +226,7 @@ api.on('audio', (bytes) => {
   if (playhead > now + .4) return;
   const source = audio.createBufferSource();
   source.buffer = buffer;
-  source.connect(audio.destination);
+  source.connect(volume);
   source.start(playhead);
   playhead += buffer.duration;
 });
@@ -338,12 +353,13 @@ function hold(id, key, twin) {
     down = on;
     // The key on the case moves along with the one in the bar.
     twin?.classList.toggle('pressed', on);
+    if (sound && key.startsWith('AudioVolume')) { if (on) changeVolume(key === 'AudioVolumeUp' ? .1 : -.1); return; }
     api.send('phone:key', key, on ? 'keydown' : 'keyup');
   };
   button.addEventListener('pointerdown', (e) => { if (e.button === 0 && !button.disabled) { button.setPointerCapture(e.pointerId); press(true); } });
   for (const type of ['pointerup', 'pointercancel']) button.addEventListener(type, () => { if (down) press(false); });
   // Keyboard activation has no pointer events.
-  button.addEventListener('click', (e) => { if (e.detail === 0) api.send('phone:key', key); });
+  button.addEventListener('click', (e) => { if (e.detail === 0) { press(true); press(false); } });
 }
 for (const [bar, side, key] of [['power', 'side-power', 'Power'], ['volume-up', 'side-up', 'AudioVolumeUp'], ['volume-down', 'side-down', 'AudioVolumeDown']]) {
   hold(bar, key, $(side));

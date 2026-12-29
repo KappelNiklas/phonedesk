@@ -30,10 +30,10 @@ import org.json.JSONObject;
 
 /**
  * The encrypted connection to the PC. Every packet is one byte type, four bytes length and the content.
- * Types: 1 JSON, 2 picture (first byte 1 for a key frame), 4 piece of a file.
+ * Types: 1 JSON, 2 picture (first byte 1 for a key frame), 3 sound (48 kHz, stereo, 16 bit), 4 piece of a file.
  */
 final class Link {
-    static final int JSON = 1, VIDEO = 2, FILE = 4;
+    static final int JSON = 1, VIDEO = 2, AUDIO = 3, FILE = 4;
     static final int PROTOCOL = 1;
     private static final String LOST = "Die Verbindung zum PC ist abgerissen.";
 

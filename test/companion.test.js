@@ -94,6 +94,10 @@ test('Koppeln, übertragen, trennen und mit dem Schlüssel wiederkommen', async 
   phone.socket.write(packet(2, Buffer.from([1, 9, 8])));
   assert.deepEqual((await picture)[0], { key: true, data: new Uint8Array([9, 8]) });
 
+  const sound = once(session, 'audio');
+  phone.socket.write(packet(3, Buffer.from([1, 2, 3, 4])));
+  assert.deepEqual((await sound)[0], new Uint8Array([1, 2, 3, 4]));
+
   session.touch([{ id: 0, x: .5, y: .25, down: true }]);
   assert.deepEqual((await phone.next('touch')).touches, [{ id: 0, x: .5, y: .25, down: true }]);
   session.key('Power', 'keydown');

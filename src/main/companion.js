@@ -10,7 +10,7 @@ const path = require('node:path');
 const tls = require('node:tls');
 
 const PROTOCOL = 1;
-const JSON_PACKET = 1, VIDEO_PACKET = 2, FILE_PACKET = 4;
+const JSON_PACKET = 1, VIDEO_PACKET = 2, AUDIO_PACKET = 3, FILE_PACKET = 4;
 const PORT = 47615;
 const LOST = 'Die Verbindung zum Handy ist abgerissen.';
 const COLORS = ['kobalt', 'minze', 'flieder', 'mandarine', 'porzellan', 'graphit'];
@@ -106,7 +106,7 @@ const message = (content) => packet(JSON_PACKET, Buffer.from(JSON.stringify(cont
 
 /* ---------- connected phone ---------- */
 
-/** A connected phone. Can be used like the Session of an emulated device. Emits: state, size, video, power, clipboard, control. */
+/** A connected phone. Can be used like the Session of an emulated device. Emits: state, size, video, audio, sound, power, clipboard, control. */
 class RealSession extends EventEmitter {
   constructor(socket, device) {
     super();
@@ -126,6 +126,7 @@ class RealSession extends EventEmitter {
     this.seen = Date.now();
     // A copy, because sending a part to a window would drag its whole buffer along.
     if (type === VIDEO_PACKET && this.state === 'running') this.emit('video', { key: content[0] === 1, data: new Uint8Array(content.subarray(1)) });
+    if (type === AUDIO_PACKET && this.state === 'running' && content.length % 4 === 0) this.emit('audio', new Uint8Array(content));
     if (type !== JSON_PACKET) return;
     const m = JSON.parse(content.toString());
     switch (m.type) {
@@ -140,6 +141,7 @@ class RealSession extends EventEmitter {
         break;
       }
       case 'control': this.setControl(m.on); break;
+      case 'sound': this.sound = Boolean(m.on); this.emit('sound', this.sound); break;
       case 'power': this.emit('power', Boolean(m.on)); break;
       case 'clipboard': if (typeof m.text === 'string') this.emit('clipboard', m.text); break;
       case 'file-done': if (m.error) this.job?.reject(new Error(String(m.error))); else this.job?.resolve(); break;

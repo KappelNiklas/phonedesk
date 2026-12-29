@@ -30,7 +30,7 @@ import android.widget.TextView;
 import java.io.IOException;
 
 public class MainActivity extends Activity {
-    private static final int CONSENT = 1, NOTIFY = 2;
+    private static final int CONSENT = 1, PERMISSIONS = 2, SOUND = 3;
     private static final int FULL = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static MainActivity visible;
@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private boolean connecting, tried;
     private FaceView face;
     private TextView title, text, controlText;
+    private View sound; // only there while the permission is missing
     private Button connect, allow, forget;
 
     /** Something about the connection changed. Can be called from any thread. */
@@ -58,6 +59,7 @@ public class MainActivity extends Activity {
         draw();
         if (tried && ControlService.instance == null && Build.VERSION.SDK_INT >= 33) explainLock();
         tried = false;
+        if (CaptureService.instance != null) CaptureService.instance.listen(); // the permission can also be given in the settings
     }
     @Override protected void onPause() { if (visible == this) visible = null; super.onPause(); }
     @Override public boolean dispatchTouchEvent(MotionEvent e) { face.look(e); return super.dispatchTouchEvent(e); }
@@ -75,10 +77,10 @@ public class MainActivity extends Activity {
 
     private void connect() {
         if (connecting) return;
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            && !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply();
-            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFY);
+        if (!getPreferences(MODE_PRIVATE).getBoolean("asked for sound", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked for sound", true).apply();
+            requestPermissions(Build.VERSION.SDK_INT >= 33 ? new String[] { Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS }
+                : new String[] { Manifest.permission.RECORD_AUDIO }, PERMISSIONS);
             return;
         }
         connecting = true;
@@ -105,7 +107,17 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) { if (code == NOTIFY) connect(); }
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code == PERMISSIONS) { connect(); return; }
+        if (hasSound()) { if (CaptureService.instance != null) CaptureService.instance.listen(); }
+        // After two refusals Android does not ask any more.
+        else if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) openInfo();
+        draw();
+    }
+
+    private boolean hasSound() { return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+
+    private void openInfo() { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
 
     private void askForScreen() {
         MediaProjectionManager manager = getSystemService(MediaProjectionManager.class);
@@ -134,7 +146,7 @@ public class MainActivity extends Activity {
     private void explainLock() {
         new AlertDialog.Builder(this).setTitle("Hat Android den Zugriff verweigert?")
             .setMessage("Das macht Android bei allen Apps, die nicht aus dem Play Store kommen. So gibst du ihn frei:\n\n1. Öffne die App-Info.\n2. Tippe oben rechts auf ⋮ und dann auf „Eingeschränkte Einstellungen zulassen“.\n3. Geh hierher zurück und tippe noch einmal auf „Erlauben“.")
-            .setPositiveButton("App-Info", (d, w) -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))))
+            .setPositiveButton("App-Info", (d, w) -> openInfo())
             .setNegativeButton("Schließen", null).show();
     }
 
@@ -209,6 +221,13 @@ public class MainActivity extends Activity {
         add(card, label(19, R.color.ink, true), WRAP, 0).setText("Steuerung vom PC");
         controlText = add(card, label(15.5f, R.color.soft, false), WRAP, dp(4));
         allow = add(card, button("Erlauben", R.color.ground, R.color.ink, v -> allowControl()), WRAP, dp(14));
+        LinearLayout soundCard = add(list, column(), WRAP, dp(14));
+        sound = soundCard;
+        soundCard.setPadding(dp(20), dp(18), dp(20), dp(20));
+        soundCard.setBackground(box(R.color.raised, 24));
+        add(soundCard, label(19, R.color.ink, true), WRAP, 0).setText("Ton am PC");
+        add(soundCard, label(15.5f, R.color.soft, false), WRAP, dp(4)).setText("Android nennt das „Audio aufnehmen“. Die App überträgt nur, was andere Apps abspielen, nie das Mikrofon.");
+        add(soundCard, button("Erlauben", R.color.ground, R.color.ink, v -> requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, SOUND)), WRAP, dp(14));
         forget = add(list, button("Diesen PC vergessen", R.color.ground, R.color.soft, v -> forgetPc()), WRAP, dp(12));
 
         ScrollView scroll = new ScrollView(this);
@@ -227,6 +246,7 @@ public class MainActivity extends Activity {
         boolean known = store.known(), on = CaptureService.running, allowed = ControlService.instance != null;
         String pc = store.name(), trouble = CaptureService.trouble;
         face.awake(on || connecting);
+        sound.setVisibility(hasSound() ? View.GONE : View.VISIBLE);
         title.setText(connecting ? "Verbindet sich" : on ? "Mit " + pc + " verbunden" : trouble != null ? "Nicht verbunden" : known ? "Bereit zum Verbinden" : "Noch kein PC");
         text.setText(connecting ? "Das dauert nur einen Moment."
             : on ? "Dein Bildschirm ist auf dem PC zu sehen."

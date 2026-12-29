@@ -52,7 +52,8 @@ Maus, Tastatur, Screenshot und Dateien funktionieren wie bei einem emulierten Ge
 - Android fragt bei jeder Verbindung, ob es den Bildschirm übertragen darf.
 - Wird ein Handy mit Bildschirmsperre gesperrt, beendet neueres Android die Übertragung.
 - Geschützte Inhalte wie Banking-Apps, Passwortfelder oder Netflix bleiben schwarz.
-- Der Ton bleibt auf dem Handy, das Bild hat höchstens 1920 Pixel an der langen Seite.
+- Den Ton spielt der PC, das Handy bleibt solange stumm. Dafür fragt die App nach „Audio aufnehmen“, das Mikrofon benutzt sie nicht. Manche Apps verbieten das Mitschneiden und bleiben still, Telefonate auch. Die Lautstärketasten im Fenster stellen den PC-Ton ein.
+- Das Bild hat höchstens 1920 Pixel an der langen Seite.
 - Vor Android 13 gehen beim Tippen nur Text, Rücktaste und Eingabetaste, keine Kürzel mit Strg außer Einfügen.
 
 Die Verbindung läuft nur im eigenen Netzwerk, verschlüsselt mit TLS 1.3. Der QR-Code enthält den Fingerabdruck des PCs und ein Geheimnis, das nur für diese eine Kopplung gilt. Die Seite mit der App ist unverschlüsselt und nur offen, solange der Code zu sehen ist.

@@ -171,6 +171,7 @@ function openPhone(session) {
   });
   session.on('power', (on) => send('power', on));
   session.on('audio', (samples) => send('audio', samples));
+  session.on('sound', (on) => send('sound', on));
   session.on('clipboard', (text) => {
     if (win.isFocused()) clipboard.writeText(text).catch(() => {});
   });
@@ -351,9 +352,9 @@ function onPhone(channel, fn) {
 }
 
 handlePhone('phone:info', (phone) => {
-  const { device, state, error, control } = phone.session;
+  const { device, state, error, control, sound } = phone.session;
   phone.session.refresh?.();
-  return { device: { ...device, fresh: phone.fresh }, onTop: phone.window.isAlwaysOnTop(), state, error, control };
+  return { device: { ...device, fresh: phone.fresh }, onTop: phone.window.isAlwaysOnTop(), state, error, control, sound };
 });
 onPhone('phone:picture', (phone, picture) => {
   if (!phone.session.real || phone.session.state !== 'running' || !/^data:image\/jpeg;base64,/.test(picture)) return;
